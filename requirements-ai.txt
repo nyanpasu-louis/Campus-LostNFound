@@ -1,0 +1,13 @@
+# 本地 AI 可选依赖（Chinese-CLIP RN50）
+#
+# 重要：PyTorch 与 torchvision 必须根据平台单独安装，不要直接写死在本文件中：
+#   - macOS (Apple Silicon)：python -m pip install torch torchvision
+#   - Windows + NVIDIA GPU：请按 https://pytorch.org/get-started/locally/ 的官方选择器
+#     选择与 CUDA 版本匹配的安装命令
+#   - 仅 CPU：python -m pip install torch torchvision
+#
+# 安装本文件：python -m pip install -r requirements-ai.txt
+# cn-clip 声明依赖 torch/torchvision；请先安装匹配平台的 PyTorch，再安装本文件。
+# 安装完成后将 clip_cn_rn50.pt 放入 config.json 中 ai.model_dir 指定的目录
+#（默认 data/clipcn），项目不会自动下载权重。
+cn-clip>=1.6

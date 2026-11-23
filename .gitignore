@@ -1,0 +1,40 @@
+# 忽略 Python 缓存文件夹
+__pycache__/
+
+# 忽略 Python 字节码文件
+*.py[cod]
+
+# 忽略虚拟环境
+venv/
+.venv/
+
+# 忽略测试与类型检查缓存
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# 忽略 VS Code 配置（按需）
+.vscode/
+
+# 忽略 macOS 系统文件
+.DS_Store
+
+# 忽略本地环境变量（密钥只放这里，不入库）
+.env
+
+# 运行时数据内容不入库，仅保留目录占位
+data/database/*
+!data/database/.gitkeep
+data/images/*
+!data/images/.gitkeep
+data/features/*
+!data/features/.gitkeep
+data/models/*
+!data/models/.gitkeep
+data/logs/*
+!data/logs/.gitkeep
+data/exports/*
+!data/exports/.gitkeep
+
+# 模型权重体积过大（>100MB，超出 GitHub 单文件限制），按 README 从官方渠道下载
+data/clipcn/*.pt

@@ -1,0 +1,61 @@
+{
+  "app": {
+    "name": "校园寻物通",
+    "version": "0.1.0",
+    "environment": "development"
+  },
+  "paths": {
+    "data_dir": "data",
+    "database_file": "data/database/campus_lost_found.db",
+    "images_dir": "data/images",
+    "features_dir": "data/features",
+    "models_dir": "data/models",
+    "logs_dir": "data/logs",
+    "exports_dir": "data/exports"
+  },
+  "ai": {
+    "model_name": "RN50",
+    "model_dir": "data/clipcn",
+    "device": "auto",
+    "batch_size": 8,
+    "feature_cache_enabled": true,
+    "max_image_size_mb": 10,
+    "allowed_image_formats": [
+      "jpg",
+      "jpeg",
+      "png",
+      "webp"
+    ]
+  },
+  "matching": {
+    "weights": {
+      "image_similarity": 0.55,
+      "category": 0.15,
+      "time": 0.15,
+      "location": 0.15
+    },
+    "candidate_limit": 20,
+    "low_confidence_threshold": 0.35,
+    "time_window_hours": 168,
+    "location_radius_km": 3.0
+  },
+  "ui": {
+    "framework": "unset"
+  },
+  "llm": {
+    "enabled": false,
+    "provider": "openai-compatible",
+    "base_url": "",
+    "model": "",
+    "api_key_env": "CAMPUS_LOST_FOUND_LLM_API_KEY",
+    "timeout_seconds": 15,
+    "max_retries": 2,
+    "temperature": 0.2
+  },
+  "logging": {
+    "level": "INFO",
+    "file_name": "campus_lost_found.log",
+    "max_bytes": 5242880,
+    "backup_count": 5
+  }
+}
