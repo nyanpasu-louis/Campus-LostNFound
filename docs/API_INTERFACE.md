@@ -105,12 +105,13 @@ MatchQuery(
 
 ScoreBreakdown(
     model_similarity: float | None,      # [-1, 1]，原始余弦
-    normalized_similarity: float,        # [0, 1]
-    category_score: float,               # [0, 1]
-    time_score: float,                   # [0, 1]
-    location_score: float,               # [0, 1]
+    normalized_similarity: float | None, # [0, 1]；缺少模型分时为 None
+    category_score: float | None,         # [0, 1]；缺少类别时为 None
+    time_score: float | None,             # [0, 1]；缺少任一侧时间时为 None
+    location_score: float | None,         # [0, 1]；缺少任一侧地点时为 None
     final_score: float,                  # [0, 1]，仅用于排序
     weights: tuple[tuple[str, float], ...],
+    modality_scores: tuple[tuple[str, float], ...], # 各可用模态原始余弦
 )
 
 MatchCandidate(
@@ -181,6 +182,8 @@ save_result(actor, result: MatchResult) -> int
 约定：
 - 模型不可用时返回 `model_available=False` 且不抛异常；
 - 候选必须附带 `ScoreBreakdown`；
+- 对失主与拾得记录当前实际具备的模态组合分别打分，再对可用模态取均值；不把图片和文字向量拼接；
+- 缺失的类别、时间、地点或模型分项设为 `None`，融合时不纳入分母，不以 0 分惩罚缺失字段；
 - 低可信候选由调用方用 `candidate.is_low_confidence(threshold)` 判断。
 
 ### 3.5 `ClaimService`
@@ -259,10 +262,10 @@ class FeatureExtractor(Protocol):
 
 ```python
 cosine_similarity(left, right) -> float           # [-1, 1]
-normalize_similarity(raw) -> float                # [0, 1]
-category_score(query_category, candidate_category) -> float
-time_proximity_score(query_time, candidate_time, *, window_hours) -> float
-location_proximity_score(query_location, candidate_location, *, radius_km) -> float
+normalize_similarity(raw) -> float                # [0, 1]，(raw + 1) / 2，不是概率
+category_score(query_category, candidate_category) -> float | None
+time_proximity_score(query_time, candidate_time, *, window_hours) -> float | None
+location_proximity_score(query_location, candidate_location, *, radius_km) -> float | None
 ```
 
 `CandidateRanker`：

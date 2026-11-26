@@ -7,6 +7,7 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
+from dataclasses import replace
 from typing import TYPE_CHECKING
 
 from app.models.matching import MatchCandidate, ScoreBreakdown
@@ -16,7 +17,7 @@ if TYPE_CHECKING:  # pragma: no cover - 仅用于类型检查
 
 
 class CandidateRanker:
-    """候选融合排序接口骨架。"""
+    """按当前可用评分项动态归一化权重并稳定排序。"""
 
     def __init__(
         self,
@@ -28,11 +29,40 @@ class CandidateRanker:
         self._low_confidence_threshold = low_confidence_threshold
 
     def final_score(self, breakdown: ScoreBreakdown) -> float:
-        """计算加权融合分数。
+        """计算融合分；缺失项跳过，剩余权重按其权重和归一化。"""
+        values = self._available_components(breakdown)
+        denominator = sum(weight for _name, _value, weight in values)
+        if denominator <= 0:
+            return 0.0
+        score = sum(value * weight for _name, value, weight in values) / denominator
+        return max(0.0, min(1.0, score))
 
-        TODO(成员2)：权重总和为 0 时的回退策略需要明确并写入测试。
-        """
-        raise NotImplementedError("TODO(成员2)：实现加权融合")
+    def weights_for(self, breakdown: ScoreBreakdown) -> tuple[tuple[str, float], ...]:
+        """返回本候选实际采用的配置权重（缺失分项不列入）。"""
+        return tuple(
+            (name, weight)
+            for name, _value, weight in self._available_components(breakdown)
+        )
+
+    def _available_components(
+        self,
+        breakdown: ScoreBreakdown,
+    ) -> list[tuple[str, float, float]]:
+        candidates = (
+            (
+                "normalized_similarity",
+                breakdown.normalized_similarity,
+                self._weights.image_similarity,
+            ),
+            ("category_score", breakdown.category_score, self._weights.category),
+            ("time_score", breakdown.time_score, self._weights.time),
+            ("location_score", breakdown.location_score, self._weights.location),
+        )
+        return [
+            (name, float(value), float(weight))
+            for name, value, weight in candidates
+            if value is not None and weight > 0
+        ]
 
     def rank(
         self,
@@ -40,11 +70,23 @@ class CandidateRanker:
         *,
         limit: int,
     ) -> list[MatchCandidate]:
-        """按 ``final_score`` 降序排序并截断。
-
-        TODO(成员2)：分数相同时使用稳定排序，避免结果抖动。
-        """
-        raise NotImplementedError("TODO(成员2)：实现候选排序")
+        """把最终分数写回 breakdown 后降序排列，平分时按记录 ID 稳定排序。"""
+        if limit < 0:
+            raise ValueError("limit 不能为负数")
+        scored = [
+            replace(
+                candidate,
+                final_score=self.final_score(candidate.breakdown),
+                breakdown=replace(
+                    candidate.breakdown,
+                    final_score=self.final_score(candidate.breakdown),
+                    weights=self.weights_for(candidate.breakdown),
+                ),
+            )
+            for candidate in candidates
+        ]
+        scored.sort(key=lambda candidate: (-candidate.final_score, candidate.found_item_id))
+        return scored[:limit]
 
 
 __all__ = ["CandidateRanker"]

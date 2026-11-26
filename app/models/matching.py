@@ -10,6 +10,7 @@
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any
@@ -17,12 +18,11 @@ from typing import Any
 from app.core.exceptions import ValidationError
 from app.utils.time_utils import ensure_utc, utc_now
 
-_UNIT_SCORE_FIELDS = (
+_OPTIONAL_UNIT_SCORE_FIELDS = (
     "normalized_similarity",
     "category_score",
     "time_score",
     "location_score",
-    "final_score",
 )
 
 
@@ -51,25 +51,56 @@ class MatchQuery:
 
 @dataclass(frozen=True, slots=True)
 class ScoreBreakdown:
-    """单个候选的评分明细。"""
+    """单个候选的评分明细。
+
+    ``None`` 表示该分项因输入缺失而未参与本次排序；模态分保留原始余弦值。
+    """
 
     model_similarity: float | None = None
-    normalized_similarity: float = 0.0
-    category_score: float = 0.0
-    time_score: float = 0.0
-    location_score: float = 0.0
+    normalized_similarity: float | None = None
+    category_score: float | None = None
+    time_score: float | None = None
+    location_score: float | None = None
     final_score: float = 0.0
     weights: tuple[tuple[str, float], ...] = ()
+    modality_scores: tuple[tuple[str, float], ...] = ()
 
     def __post_init__(self) -> None:
-        for name in _UNIT_SCORE_FIELDS:
+        for name in _OPTIONAL_UNIT_SCORE_FIELDS:
             value = getattr(self, name)
+            if value is None:
+                continue
             if not isinstance(value, (int, float)) or isinstance(value, bool):
                 raise ValidationError(f"{name} 必须是数字")
-            if not 0.0 <= float(value) <= 1.0:
+            if not math.isfinite(float(value)) or not 0.0 <= float(value) <= 1.0:
                 raise ValidationError(f"{name} 必须位于 [0, 1] 区间")
-        if self.model_similarity is not None and not -1.0 <= self.model_similarity <= 1.0:
+        if not isinstance(self.final_score, (int, float)) or isinstance(self.final_score, bool):
+            raise ValidationError("final_score 必须是数字")
+        if not math.isfinite(float(self.final_score)) or not 0.0 <= float(self.final_score) <= 1.0:
+            raise ValidationError("final_score 必须位于 [0, 1] 区间")
+        if self.model_similarity is not None and (
+            not math.isfinite(float(self.model_similarity))
+            or not -1.0 <= float(self.model_similarity) <= 1.0
+        ):
             raise ValidationError("model_similarity 必须位于 [-1, 1] 区间")
+        if not isinstance(self.modality_scores, tuple):
+            raise ValidationError("modality_scores 必须是元组")
+        names: set[str] = set()
+        for name, score in self.modality_scores:
+            if name not in {"image_to_image", "image_to_text", "text_to_image", "text_to_text"}:
+                raise ValidationError(f"未知的图文模态名称：{name}")
+            if name in names:
+                raise ValidationError(f"图文模态重复：{name}")
+            names.add(name)
+            if not math.isfinite(float(score)) or not -1.0 <= float(score) <= 1.0:
+                raise ValidationError(f"{name} 必须位于 [-1, 1] 区间")
+        weight_names: set[str] = set()
+        for name, weight in self.weights:
+            if name in weight_names:
+                raise ValidationError(f"评分权重重复：{name}")
+            weight_names.add(name)
+            if not math.isfinite(float(weight)) or weight < 0:
+                raise ValidationError(f"{name} 权重必须是非负有限数")
 
     def as_dict(self) -> dict[str, Any]:
         return {
@@ -80,6 +111,7 @@ class ScoreBreakdown:
             "location_score": self.location_score,
             "final_score": self.final_score,
             "weights": dict(self.weights),
+            "modality_scores": dict(self.modality_scores),
         }
 
 
