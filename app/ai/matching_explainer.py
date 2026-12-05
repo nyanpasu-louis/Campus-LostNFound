@@ -51,6 +51,19 @@ class MatchingExplainer:
                     f"模态原始余弦均值 {breakdown.model_similarity:.3f}，"
                     f"映射分 {breakdown.normalized_similarity:.3f}（不是概率）。"
                 )
+            if breakdown.learned_fusion_score is not None:
+                reasons.append(
+                    f"训练得到的图文融合分 {breakdown.learned_fusion_score:.3f}"
+                    "（0–1 展示分，不是匹配概率）。"
+                )
+                effects = "，".join(
+                    f"{modality_labels.get(name, name)} {value:+.3f}"
+                    for name, value in breakdown.fusion_contributions
+                )
+                if effects:
+                    reasons.append(
+                        f"学习到的模态线性贡献（logit 刻度，含输入可用性项）：{effects}。"
+                    )
         elif breakdown.normalized_similarity is None:
             reasons.append("本地模型不可用，本候选没有模型相似度分。")
 
@@ -70,9 +83,7 @@ class MatchingExplainer:
         if breakdown.time_score is None:
             reasons.append("丢失时间或拾得时间缺失，时间分未参与。")
         elif query is not None and query.lost_at and found_item.found_at:
-            delta_hours = abs(
-                (query.lost_at - found_item.found_at).total_seconds()
-            ) / 3600.0
+            delta_hours = abs((query.lost_at - found_item.found_at).total_seconds()) / 3600.0
             reasons.append(
                 f"丢失与拾得时间相差 {delta_hours:.1f} 小时，"
                 f"时间接近分 {breakdown.time_score:.3f}。"
@@ -92,6 +103,7 @@ class MatchingExplainer:
             reasons.append(f"地点分 {breakdown.location_score:.2f}。")
 
         values = {
+            "learned_fusion_score": breakdown.learned_fusion_score,
             "normalized_similarity": breakdown.normalized_similarity,
             "category_score": breakdown.category_score,
             "time_score": breakdown.time_score,

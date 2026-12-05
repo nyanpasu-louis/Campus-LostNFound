@@ -75,7 +75,7 @@ DEFAULT_CONFIG: dict[str, Any] = {
         "location_radius_km": 3.0,
     },
     "ui": {
-        "framework": "unset",
+        "framework": "pyside6",
     },
     "llm": {
         "enabled": False,

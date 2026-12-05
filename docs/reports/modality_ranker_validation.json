@@ -1,0 +1,138 @@
+{
+  "run_at": "2026-12-05T17:31:27+08:00",
+  "model": {
+    "name": "Chinese-CLIP RN50",
+    "weights_sha256": "b196ee3ee528b70be1158ab1aafb1d2f1c801ad2d9ffb3bae31b0d305f82fc88",
+    "feature_extraction_seconds": "6.4s",
+    "device": "cpu",
+    "trained_model_path": "data\\models\\modality_fusion.json"
+  },
+  "training_data": {
+    "unique_objects": 40,
+    "pair_rows": 3200,
+    "positive_rows": 80,
+    "negative_rows": 3120,
+    "pairwise_preferences": 3120
+  },
+  "evaluation": {
+    "fold_count": 5,
+    "folds": [
+      {
+        "fold": 1,
+        "train_objects": 32,
+        "test_objects": 8,
+        "train_pair_rows": 2048,
+        "train_preferences": 1984
+      },
+      {
+        "fold": 2,
+        "train_objects": 32,
+        "test_objects": 8,
+        "train_pair_rows": 2048,
+        "train_preferences": 1984
+      },
+      {
+        "fold": 3,
+        "train_objects": 32,
+        "test_objects": 8,
+        "train_pair_rows": 2048,
+        "train_preferences": 1984
+      },
+      {
+        "fold": 4,
+        "train_objects": 32,
+        "test_objects": 8,
+        "train_pair_rows": 2048,
+        "train_preferences": 1984
+      },
+      {
+        "fold": 5,
+        "train_objects": 32,
+        "test_objects": 8,
+        "train_pair_rows": 2048,
+        "train_preferences": 1984
+      }
+    ],
+    "by_scenario": {
+      "text_only": {
+        "learned": {
+          "query_count": 40,
+          "candidate_pool_size": 8,
+          "top1_accuracy": 1.0,
+          "recall_at_3": 1.0,
+          "mrr": 1.0
+        },
+        "fixed_weight_baseline": {
+          "query_count": 40,
+          "candidate_pool_size": 8,
+          "top1_accuracy": 1.0,
+          "recall_at_3": 1.0,
+          "mrr": 1.0
+        },
+        "ai_only": {
+          "learned": {
+            "query_count": 40,
+            "candidate_pool_size": 8,
+            "top1_accuracy": 0.95,
+            "recall_at_3": 1.0,
+            "mrr": 0.975
+          },
+          "modality_mean_baseline": {
+            "query_count": 40,
+            "candidate_pool_size": 8,
+            "top1_accuracy": 0.975,
+            "recall_at_3": 1.0,
+            "mrr": 0.9875
+          }
+        },
+        "synthetic_context_only": {
+          "query_count": 40,
+          "candidate_pool_size": 8,
+          "top1_accuracy": 0.9,
+          "recall_at_3": 1.0,
+          "mrr": 0.9458333333333332
+        }
+      },
+      "image_text": {
+        "learned": {
+          "query_count": 40,
+          "candidate_pool_size": 8,
+          "top1_accuracy": 1.0,
+          "recall_at_3": 1.0,
+          "mrr": 1.0
+        },
+        "fixed_weight_baseline": {
+          "query_count": 40,
+          "candidate_pool_size": 8,
+          "top1_accuracy": 1.0,
+          "recall_at_3": 1.0,
+          "mrr": 1.0
+        },
+        "ai_only": {
+          "learned": {
+            "query_count": 40,
+            "candidate_pool_size": 8,
+            "top1_accuracy": 0.95,
+            "recall_at_3": 1.0,
+            "mrr": 0.975
+          },
+          "modality_mean_baseline": {
+            "query_count": 40,
+            "candidate_pool_size": 8,
+            "top1_accuracy": 0.975,
+            "recall_at_3": 1.0,
+            "mrr": 0.9875
+          }
+        },
+        "synthetic_context_only": {
+          "query_count": 40,
+          "candidate_pool_size": 8,
+          "top1_accuracy": 0.9,
+          "recall_at_3": 1.0,
+          "mrr": 0.9458333333333332
+        }
+      }
+    }
+  },
+  "runtime_seconds": 33.1
+}

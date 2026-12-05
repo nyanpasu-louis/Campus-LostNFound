@@ -10,6 +10,7 @@ from collections.abc import Sequence
 from dataclasses import replace
 from typing import TYPE_CHECKING
 
+from app.ai.modality_fusion import ModalityFusionModel
 from app.models.matching import MatchCandidate, ScoreBreakdown
 
 if TYPE_CHECKING:  # pragma: no cover - 仅用于类型检查
@@ -24,12 +25,14 @@ class CandidateRanker:
         weights: MatchingWeights,
         *,
         low_confidence_threshold: float,
+        modality_fusion_model: ModalityFusionModel | None = None,
     ) -> None:
         self._weights = weights
         self._low_confidence_threshold = low_confidence_threshold
+        self._modality_fusion_model = modality_fusion_model
 
     def final_score(self, breakdown: ScoreBreakdown) -> float:
-        """计算融合分；缺失项跳过，剩余权重按其权重和归一化。"""
+        """Blend learned CLIP fusion with available configured context scores."""
         values = self._available_components(breakdown)
         denominator = sum(weight for _name, _value, weight in values)
         if denominator <= 0:
@@ -40,8 +43,7 @@ class CandidateRanker:
     def weights_for(self, breakdown: ScoreBreakdown) -> tuple[tuple[str, float], ...]:
         """返回本候选实际采用的配置权重（缺失分项不列入）。"""
         return tuple(
-            (name, weight)
-            for name, _value, weight in self._available_components(breakdown)
+            (name, weight) for name, _value, weight in self._available_components(breakdown)
         )
 
     def _available_components(
@@ -50,19 +52,24 @@ class CandidateRanker:
     ) -> list[tuple[str, float, float]]:
         candidates = (
             (
-                "normalized_similarity",
-                breakdown.normalized_similarity,
+                "learned_fusion_score"
+                if breakdown.learned_fusion_score is not None
+                else "normalized_similarity",
+                breakdown.learned_fusion_score
+                if breakdown.learned_fusion_score is not None
+                else breakdown.normalized_similarity,
                 self._weights.image_similarity,
             ),
             ("category_score", breakdown.category_score, self._weights.category),
             ("time_score", breakdown.time_score, self._weights.time),
             ("location_score", breakdown.location_score, self._weights.location),
         )
-        return [
+        available = [
             (name, float(value), float(weight))
             for name, value, weight in candidates
             if value is not None and weight > 0
         ]
+        return available
 
     def rank(
         self,
@@ -73,18 +80,28 @@ class CandidateRanker:
         """把最终分数写回 breakdown 后降序排列，平分时按记录 ID 稳定排序。"""
         if limit < 0:
             raise ValueError("limit 不能为负数")
-        scored = [
-            replace(
-                candidate,
-                final_score=self.final_score(candidate.breakdown),
-                breakdown=replace(
-                    candidate.breakdown,
-                    final_score=self.final_score(candidate.breakdown),
-                    weights=self.weights_for(candidate.breakdown),
-                ),
+        scored: list[MatchCandidate] = []
+        for candidate in candidates:
+            breakdown = candidate.breakdown
+            if self._modality_fusion_model is not None and breakdown.modality_scores:
+                modality_scores = dict(breakdown.modality_scores)
+                breakdown = replace(
+                    breakdown,
+                    learned_fusion_score=self._modality_fusion_model.score(modality_scores),
+                    fusion_contributions=self._modality_fusion_model.contributions(modality_scores),
+                )
+            final_score = self.final_score(breakdown)
+            scored.append(
+                replace(
+                    candidate,
+                    final_score=final_score,
+                    breakdown=replace(
+                        breakdown,
+                        final_score=final_score,
+                        weights=self.weights_for(breakdown),
+                    ),
+                )
             )
-            for candidate in candidates
-        ]
         scored.sort(key=lambda candidate: (-candidate.final_score, candidate.found_item_id))
         return scored[:limit]
 

@@ -17,6 +17,11 @@ from app.core.exceptions import StorageError
 #: 项目根目录（包含 ``config.json`` 与 ``main.py`` 的目录）。
 PROJECT_ROOT: Path = Path(__file__).resolve().parents[2]
 
+# Convenience path for the workspace-level Chinese-CLIP checkpoint used in the
+# local validation prototype. Repositories without this sibling folder continue
+# to use the configured ``data/clipcn`` model directory.
+DEFAULT_WORKSPACE_CLIP_WEIGHTS: Path = PROJECT_ROOT.parent / "项目" / "clip_cn_rn50.pt"
+
 #: 未在配置中显式指定时，各运行时目录相对 ``data_dir`` 的默认位置。
 DEFAULT_DATA_SUBDIRECTORIES: Mapping[str, Path] = {
     "database_file": Path("database") / "campus_lost_found.db",
@@ -142,6 +147,7 @@ class ProjectPaths:
 
 __all__ = [
     "DEFAULT_DATA_SUBDIRECTORIES",
+    "DEFAULT_WORKSPACE_CLIP_WEIGHTS",
     "MODEL_WEIGHT_SUFFIXES",
     "PROJECT_ROOT",
     "ProjectPaths",

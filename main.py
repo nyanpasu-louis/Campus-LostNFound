@@ -5,7 +5,7 @@
     python main.py --check-only     # 只做环境检查
     python main.py                  # 启动已选择的 UI 框架
 
-当前阶段尚未实现具体 UI 与业务功能；未选择 UI 框架时启动会给出明确提示。
+默认启动 PySide6 桌面界面；使用 ``--check-only`` 可只检查环境，不打开界面。
 """
 
 from __future__ import annotations

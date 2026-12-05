@@ -123,3 +123,15 @@ def test_text_extractor_rejects_blank_text(tmp_path: Path) -> None:
         extractor.extract_texts(["  "])
 
     assert extractor.extract_texts(["蓝色保温杯"]) == [(0.0, 0.0, 1.0)]
+
+
+def test_text_extractor_caches_unique_texts_in_memory() -> None:
+    manager = FakeModelManager()
+    extractor = TextFeatureExtractor(manager)
+
+    first = extractor.extract_texts(["蓝色保温杯", "黑色鼠标", "蓝色保温杯"])
+    second = extractor.extract_texts(["黑色鼠标"])
+
+    assert first == [(0.0, 0.0, 1.0)] * 3
+    assert second == [(0.0, 0.0, 1.0)]
+    assert manager.text_encode_calls == 1

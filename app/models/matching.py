@@ -20,6 +20,7 @@ from app.utils.time_utils import ensure_utc, utc_now
 
 _OPTIONAL_UNIT_SCORE_FIELDS = (
     "normalized_similarity",
+    "learned_fusion_score",
     "category_score",
     "time_score",
     "location_score",
@@ -58,12 +59,14 @@ class ScoreBreakdown:
 
     model_similarity: float | None = None
     normalized_similarity: float | None = None
+    learned_fusion_score: float | None = None
     category_score: float | None = None
     time_score: float | None = None
     location_score: float | None = None
     final_score: float = 0.0
     weights: tuple[tuple[str, float], ...] = ()
     modality_scores: tuple[tuple[str, float], ...] = ()
+    fusion_contributions: tuple[tuple[str, float], ...] = ()
 
     def __post_init__(self) -> None:
         for name in _OPTIONAL_UNIT_SCORE_FIELDS:
@@ -87,13 +90,36 @@ class ScoreBreakdown:
             raise ValidationError("modality_scores 必须是元组")
         names: set[str] = set()
         for name, score in self.modality_scores:
-            if name not in {"image_to_image", "image_to_text", "text_to_image", "text_to_text"}:
+            if name not in {
+                "image_to_image",
+                "image_to_text",
+                "text_to_image",
+                "text_to_text",
+                "time_score",
+                "location_score",
+            }:
                 raise ValidationError(f"未知的图文模态名称：{name}")
             if name in names:
                 raise ValidationError(f"图文模态重复：{name}")
             names.add(name)
             if not math.isfinite(float(score)) or not -1.0 <= float(score) <= 1.0:
                 raise ValidationError(f"{name} 必须位于 [-1, 1] 区间")
+        contribution_names: set[str] = set()
+        for name, contribution in self.fusion_contributions:
+            if name not in {
+                "image_to_image",
+                "image_to_text",
+                "text_to_image",
+                "text_to_text",
+                "time_score",
+                "location_score",
+            }:
+                raise ValidationError(f"未知的模态融合贡献：{name}")
+            if name in contribution_names:
+                raise ValidationError(f"模态融合贡献重复：{name}")
+            contribution_names.add(name)
+            if not math.isfinite(float(contribution)):
+                raise ValidationError(f"{name} 融合贡献必须为有限数值")
         weight_names: set[str] = set()
         for name, weight in self.weights:
             if name in weight_names:
@@ -106,12 +132,14 @@ class ScoreBreakdown:
         return {
             "model_similarity": self.model_similarity,
             "normalized_similarity": self.normalized_similarity,
+            "learned_fusion_score": self.learned_fusion_score,
             "category_score": self.category_score,
             "time_score": self.time_score,
             "location_score": self.location_score,
             "final_score": self.final_score,
             "weights": dict(self.weights),
             "modality_scores": dict(self.modality_scores),
+            "fusion_contributions": dict(self.fusion_contributions),
         }
 
 

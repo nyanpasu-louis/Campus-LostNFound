@@ -124,6 +124,7 @@ class TextFeatureExtractor:
 
     def __init__(self, model_manager: ChineseClipModelManager) -> None:
         self._model_manager = model_manager
+        self._cache: dict[tuple[str, str], tuple[float, ...]] = {}
 
     @property
     def dimension(self) -> int | None:
@@ -135,15 +136,26 @@ class TextFeatureExtractor:
             return []
         if any(not isinstance(text, str) or not text.strip() for text in texts):
             raise FeatureExtractionError("检索文本不能为空")
-        if not self._model_manager.is_loaded:
+        if not self._model_manager.is_loaded and not self._cache:
             self._model_manager.load()
-        vectors = self._model_manager.encode_texts(texts)
-        if len(vectors) != len(texts):
-            raise FeatureExtractionError("模型返回的文字向量数量与输入数量不一致")
-        dimension = self.dimension
-        if any(not _valid_vector(vector, dimension) for vector in vectors):
-            raise FeatureExtractionError("模型返回了无效文字向量")
-        return vectors
+        revision = self._model_manager.model_revision or "unknown"
+        unique_texts = list(dict.fromkeys(texts))
+        missing = [text for text in unique_texts if (revision, text) not in self._cache]
+        if missing:
+            if not self._model_manager.is_loaded:
+                self._model_manager.load()
+                revision = self._model_manager.model_revision or "unknown"
+                missing = [text for text in unique_texts if (revision, text) not in self._cache]
+            vectors = self._model_manager.encode_texts(missing)
+            if len(vectors) != len(missing):
+                raise FeatureExtractionError("模型返回的文字向量数量与输入数量不一致")
+            dimension = self.dimension
+            if any(not _valid_vector(vector, dimension) for vector in vectors):
+                raise FeatureExtractionError("模型返回了无效文字向量")
+            self._cache.update(
+                ((revision, text), vector) for text, vector in zip(missing, vectors, strict=True)
+            )
+        return [self._cache[(revision, text)] for text in texts]
 
     def extract_texts(self, texts: Sequence[str]) -> list[tuple[float, ...]]:
         return self.extract(texts)
