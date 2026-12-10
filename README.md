@@ -4,6 +4,8 @@
 
 > 当前阶段：**项目工程初始化与整体架构搭建**。目录、模块骨架、配置、开发规范与文档已完成；业务功能、模型推理、UI 页面均未实现。
 
+![Stone Badge](https://stone.professorlee.work/api/stone/nyanpasu-louis/Campus-LostNFound)
+
 ## 核心原则
 
 - AI 只提供匹配线索，**不自动确认物品归属**；认领必须由拾得者人工核验。
