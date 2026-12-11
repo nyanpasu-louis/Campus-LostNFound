@@ -23,7 +23,7 @@ def test_default_config_matches_config_file(project_root: Path) -> None:
 def test_load_project_config(project_root: Path) -> None:
     config = load_config(project_root / "config.json", env={})
     assert config.meta.name == "校园寻物通"
-    assert config.ui.framework == "unset"
+    assert config.ui.framework == "pyside6"
     assert config.matching.weights.total() > 0
     assert config.ai.allowed_image_formats[0] == "jpg"
 

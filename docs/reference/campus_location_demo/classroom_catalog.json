@@ -1,0 +1,2872 @@
+{
+  "schema_version": "1.0",
+  "generated_at": "2026-11-26",
+  "source": {
+    "name": "用户本地旧空教室项目 classroom_kb.html",
+    "snapshot_date": "2026-09-14",
+    "extraction": "仅提取每个表格行首列的房间标签并去重；不读取、不复制课程名或课表内容。",
+    "limitations": [
+      "这是本地静态快照，不代表教室当前空闲或教务系统实时完整目录。",
+      "楼层由房间号首位数字推断；不能识别时留空。",
+      "无法从旧代码规则可靠对应到地图楼栋的条目不会自动放到地图上。"
+    ]
+  },
+  "summary": {
+    "room_label_count": 285,
+    "map_linked_count": 253,
+    "unmapped_count": 32,
+    "needs_review_count": 2
+  },
+  "rooms": [
+    {
+      "id": "room-d3d7aef7d623",
+      "name": "1-201",
+      "campus_id": "xitucheng",
+      "campus_name": "西土城路校区",
+      "location_id": "way/399008979",
+      "building_name": "教一楼",
+      "floor": 2,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-5a229e0f59e1",
+      "name": "1-301",
+      "campus_id": "xitucheng",
+      "campus_name": "西土城路校区",
+      "location_id": "way/399008979",
+      "building_name": "教一楼",
+      "floor": 3,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-42df756f3025",
+      "name": "2-201",
+      "campus_id": "xitucheng",
+      "campus_name": "西土城路校区",
+      "location_id": "way/253330141",
+      "building_name": "教二楼",
+      "floor": 2,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-6716a7bfc2e2",
+      "name": "2-240",
+      "campus_id": "xitucheng",
+      "campus_name": "西土城路校区",
+      "location_id": "way/253330141",
+      "building_name": "教二楼",
+      "floor": 2,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-d04c0de49fda",
+      "name": "2-301",
+      "campus_id": "xitucheng",
+      "campus_name": "西土城路校区",
+      "location_id": "way/253330141",
+      "building_name": "教二楼",
+      "floor": 3,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-36a7c2d2c175",
+      "name": "2-306",
+      "campus_id": "xitucheng",
+      "campus_name": "西土城路校区",
+      "location_id": "way/253330141",
+      "building_name": "教二楼",
+      "floor": 3,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-e77e6744eb42",
+      "name": "2-312",
+      "campus_id": "xitucheng",
+      "campus_name": "西土城路校区",
+      "location_id": "way/253330141",
+      "building_name": "教二楼",
+      "floor": 3,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-6ab3644576d5",
+      "name": "2-313",
+      "campus_id": "xitucheng",
+      "campus_name": "西土城路校区",
+      "location_id": "way/253330141",
+      "building_name": "教二楼",
+      "floor": 3,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-115fecd63d8a",
+      "name": "2-317",
+      "campus_id": "xitucheng",
+      "campus_name": "西土城路校区",
+      "location_id": "way/253330141",
+      "building_name": "教二楼",
+      "floor": 3,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-ac0c59cb7c98",
+      "name": "2-321",
+      "campus_id": "xitucheng",
+      "campus_name": "西土城路校区",
+      "location_id": "way/253330141",
+      "building_name": "教二楼",
+      "floor": 3,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-4fb7b9fce972",
+      "name": "2-339",
+      "campus_id": "xitucheng",
+      "campus_name": "西土城路校区",
+      "location_id": "way/253330141",
+      "building_name": "教二楼",
+      "floor": 3,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-41264ef82efa",
+      "name": "2-435",
+      "campus_id": "xitucheng",
+      "campus_name": "西土城路校区",
+      "location_id": "way/253330141",
+      "building_name": "教二楼",
+      "floor": 4,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-dd55787d835e",
+      "name": "3-108",
+      "campus_id": "xitucheng",
+      "campus_name": "西土城路校区",
+      "location_id": "way/399046289",
+      "building_name": "教三楼",
+      "floor": 1,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-eb3223ccc01d",
+      "name": "3-205",
+      "campus_id": "xitucheng",
+      "campus_name": "西土城路校区",
+      "location_id": "way/399046289",
+      "building_name": "教三楼",
+      "floor": 2,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-2128e6ae20bf",
+      "name": "3-208",
+      "campus_id": "xitucheng",
+      "campus_name": "西土城路校区",
+      "location_id": "way/399046289",
+      "building_name": "教三楼",
+      "floor": 2,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-9403cd10f380",
+      "name": "3-211",
+      "campus_id": "xitucheng",
+      "campus_name": "西土城路校区",
+      "location_id": "way/399046289",
+      "building_name": "教三楼",
+      "floor": 2,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-448dbac3d195",
+      "name": "3-217",
+      "campus_id": "xitucheng",
+      "campus_name": "西土城路校区",
+      "location_id": "way/399046289",
+      "building_name": "教三楼",
+      "floor": 2,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-ffb7f8abc017",
+      "name": "3-305",
+      "campus_id": "xitucheng",
+      "campus_name": "西土城路校区",
+      "location_id": "way/399046289",
+      "building_name": "教三楼",
+      "floor": 3,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-a8e6a345d440",
+      "name": "3-308",
+      "campus_id": "xitucheng",
+      "campus_name": "西土城路校区",
+      "location_id": "way/399046289",
+      "building_name": "教三楼",
+      "floor": 3,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-431e12fcedf0",
+      "name": "3-311",
+      "campus_id": "xitucheng",
+      "campus_name": "西土城路校区",
+      "location_id": "way/399046289",
+      "building_name": "教三楼",
+      "floor": 3,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-de52a8fe022f",
+      "name": "3-317",
+      "campus_id": "xitucheng",
+      "campus_name": "西土城路校区",
+      "location_id": "way/399046289",
+      "building_name": "教三楼",
+      "floor": 3,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-bc1fff90c233",
+      "name": "3-326",
+      "campus_id": "xitucheng",
+      "campus_name": "西土城路校区",
+      "location_id": "way/399046289",
+      "building_name": "教三楼",
+      "floor": 3,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-ce9019fba8c1",
+      "name": "3-328",
+      "campus_id": "xitucheng",
+      "campus_name": "西土城路校区",
+      "location_id": "way/399046289",
+      "building_name": "教三楼",
+      "floor": 3,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-d8d986875d8b",
+      "name": "3-333",
+      "campus_id": "xitucheng",
+      "campus_name": "西土城路校区",
+      "location_id": "way/399046289",
+      "building_name": "教三楼",
+      "floor": 3,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-9b3bfd7fb27c",
+      "name": "3-335",
+      "campus_id": "xitucheng",
+      "campus_name": "西土城路校区",
+      "location_id": "way/399046289",
+      "building_name": "教三楼",
+      "floor": 3,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-497d9e077499",
+      "name": "3-337",
+      "campus_id": "xitucheng",
+      "campus_name": "西土城路校区",
+      "location_id": "way/399046289",
+      "building_name": "教三楼",
+      "floor": 3,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-b4f74475ccf0",
+      "name": "3-405",
+      "campus_id": "xitucheng",
+      "campus_name": "西土城路校区",
+      "location_id": "way/399046289",
+      "building_name": "教三楼",
+      "floor": 4,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-8ad1a3be66f7",
+      "name": "3-408",
+      "campus_id": "xitucheng",
+      "campus_name": "西土城路校区",
+      "location_id": "way/399046289",
+      "building_name": "教三楼",
+      "floor": 4,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-1f06d70ab5aa",
+      "name": "3-411",
+      "campus_id": "xitucheng",
+      "campus_name": "西土城路校区",
+      "location_id": "way/399046289",
+      "building_name": "教三楼",
+      "floor": 4,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-830d73e531e0",
+      "name": "3-417",
+      "campus_id": "xitucheng",
+      "campus_name": "西土城路校区",
+      "location_id": "way/399046289",
+      "building_name": "教三楼",
+      "floor": 4,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-70476bafe63a",
+      "name": "3-426",
+      "campus_id": "xitucheng",
+      "campus_name": "西土城路校区",
+      "location_id": "way/399046289",
+      "building_name": "教三楼",
+      "floor": 4,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-c29cab6ad5bb",
+      "name": "3-428",
+      "campus_id": "xitucheng",
+      "campus_name": "西土城路校区",
+      "location_id": "way/399046289",
+      "building_name": "教三楼",
+      "floor": 4,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-0e2039ca182e",
+      "name": "3-433",
+      "campus_id": "xitucheng",
+      "campus_name": "西土城路校区",
+      "location_id": "way/399046289",
+      "building_name": "教三楼",
+      "floor": 4,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-b38f0407e19a",
+      "name": "3-435",
+      "campus_id": "xitucheng",
+      "campus_name": "西土城路校区",
+      "location_id": "way/399046289",
+      "building_name": "教三楼",
+      "floor": 4,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-63b903cc51ad",
+      "name": "3-437",
+      "campus_id": "xitucheng",
+      "campus_name": "西土城路校区",
+      "location_id": "way/399046289",
+      "building_name": "教三楼",
+      "floor": 4,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-4645bbc7742a",
+      "name": "3-519",
+      "campus_id": "xitucheng",
+      "campus_name": "西土城路校区",
+      "location_id": "way/399046289",
+      "building_name": "教三楼",
+      "floor": 5,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-301fc9b81a05",
+      "name": "3-535",
+      "campus_id": "xitucheng",
+      "campus_name": "西土城路校区",
+      "location_id": "way/399046289",
+      "building_name": "教三楼",
+      "floor": 5,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-403d67c64b22",
+      "name": "3-537",
+      "campus_id": "xitucheng",
+      "campus_name": "西土城路校区",
+      "location_id": "way/399046289",
+      "building_name": "教三楼",
+      "floor": 5,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-f39a2eba36d8",
+      "name": "3-539",
+      "campus_id": "xitucheng",
+      "campus_name": "西土城路校区",
+      "location_id": "way/399046289",
+      "building_name": "教三楼",
+      "floor": 5,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-e01572a5dad0",
+      "name": "3-540",
+      "campus_id": "xitucheng",
+      "campus_name": "西土城路校区",
+      "location_id": "way/399046289",
+      "building_name": "教三楼",
+      "floor": 5,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-8f5f7f512628",
+      "name": "3-546",
+      "campus_id": "xitucheng",
+      "campus_name": "西土城路校区",
+      "location_id": "way/399046289",
+      "building_name": "教三楼",
+      "floor": 5,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-33736a3f4e44",
+      "name": "4-112",
+      "campus_id": "xitucheng",
+      "campus_name": "西土城路校区",
+      "location_id": "way/363833971",
+      "building_name": "教四楼",
+      "floor": 1,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-019dab1c9444",
+      "name": "4-123",
+      "campus_id": "xitucheng",
+      "campus_name": "西土城路校区",
+      "location_id": "way/363833971",
+      "building_name": "教四楼",
+      "floor": 1,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-16dff6881553",
+      "name": "4-126",
+      "campus_id": "xitucheng",
+      "campus_name": "西土城路校区",
+      "location_id": "way/363833971",
+      "building_name": "教四楼",
+      "floor": 1,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-499d8bcc4d4f",
+      "name": "4-127",
+      "campus_id": "xitucheng",
+      "campus_name": "西土城路校区",
+      "location_id": "way/363833971",
+      "building_name": "教四楼",
+      "floor": 1,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-bcd088f5ddc1",
+      "name": "4-202",
+      "campus_id": "xitucheng",
+      "campus_name": "西土城路校区",
+      "location_id": "way/363833971",
+      "building_name": "教四楼",
+      "floor": 2,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-55818e035e01",
+      "name": "4-203",
+      "campus_id": "xitucheng",
+      "campus_name": "西土城路校区",
+      "location_id": "way/363833971",
+      "building_name": "教四楼",
+      "floor": 2,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-07c3b4a4e289",
+      "name": "4-230",
+      "campus_id": "xitucheng",
+      "campus_name": "西土城路校区",
+      "location_id": "way/363833971",
+      "building_name": "教四楼",
+      "floor": 2,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-b206dc3bf028",
+      "name": "4-231",
+      "campus_id": "xitucheng",
+      "campus_name": "西土城路校区",
+      "location_id": "way/363833971",
+      "building_name": "教四楼",
+      "floor": 2,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-432363f12b4d",
+      "name": "4-238",
+      "campus_id": "xitucheng",
+      "campus_name": "西土城路校区",
+      "location_id": "way/363833971",
+      "building_name": "教四楼",
+      "floor": 2,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-585fc94200e5",
+      "name": "4-313",
+      "campus_id": "xitucheng",
+      "campus_name": "西土城路校区",
+      "location_id": "way/363833971",
+      "building_name": "教四楼",
+      "floor": 3,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-e643e2d7986d",
+      "name": "4-318",
+      "campus_id": "xitucheng",
+      "campus_name": "西土城路校区",
+      "location_id": "way/363833971",
+      "building_name": "教四楼",
+      "floor": 3,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-9d007c57c864",
+      "name": "4-328",
+      "campus_id": "xitucheng",
+      "campus_name": "西土城路校区",
+      "location_id": "way/363833971",
+      "building_name": "教四楼",
+      "floor": 3,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-1d7713616e2b",
+      "name": "4-340",
+      "campus_id": "xitucheng",
+      "campus_name": "西土城路校区",
+      "location_id": "way/363833971",
+      "building_name": "教四楼",
+      "floor": 3,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-0729d54a1cea",
+      "name": "4-422",
+      "campus_id": "xitucheng",
+      "campus_name": "西土城路校区",
+      "location_id": "way/363833971",
+      "building_name": "教四楼",
+      "floor": 4,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-29a45ec02155",
+      "name": "4-444",
+      "campus_id": "xitucheng",
+      "campus_name": "西土城路校区",
+      "location_id": "way/363833971",
+      "building_name": "教四楼",
+      "floor": 4,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-7940146a4fed",
+      "name": "C-104",
+      "campus_id": null,
+      "campus_name": "校区待确认",
+      "location_id": null,
+      "building_name": "C区（待地图确认）",
+      "floor": 1,
+      "mapping_status": "unmapped"
+    },
+    {
+      "id": "room-0b9d125362e6",
+      "name": "D1-15",
+      "campus_id": null,
+      "campus_name": "校区待确认",
+      "location_id": null,
+      "building_name": "D1区（待地图确认）",
+      "floor": null,
+      "mapping_status": "unmapped"
+    },
+    {
+      "id": "room-826ee8d9bf3f",
+      "name": "D1-29",
+      "campus_id": null,
+      "campus_name": "校区待确认",
+      "location_id": null,
+      "building_name": "D1区（待地图确认）",
+      "floor": null,
+      "mapping_status": "unmapped"
+    },
+    {
+      "id": "room-6d5fe1e4c624",
+      "name": "专享楼A座204",
+      "campus_id": null,
+      "campus_name": "校区待确认",
+      "location_id": null,
+      "building_name": "专享楼A座（待地图确认）",
+      "floor": 2,
+      "mapping_status": "unmapped"
+    },
+    {
+      "id": "room-8f23d15d13e0",
+      "name": "专享楼A座205",
+      "campus_id": null,
+      "campus_name": "校区待确认",
+      "location_id": null,
+      "building_name": "专享楼A座（待地图确认）",
+      "floor": 2,
+      "mapping_status": "unmapped"
+    },
+    {
+      "id": "room-4efea742dbe0",
+      "name": "专享楼A座208",
+      "campus_id": null,
+      "campus_name": "校区待确认",
+      "location_id": null,
+      "building_name": "专享楼A座（待地图确认）",
+      "floor": 2,
+      "mapping_status": "unmapped"
+    },
+    {
+      "id": "room-2e9469cf7ce2",
+      "name": "专享楼A座209",
+      "campus_id": null,
+      "campus_name": "校区待确认",
+      "location_id": null,
+      "building_name": "专享楼A座（待地图确认）",
+      "floor": 2,
+      "mapping_status": "unmapped"
+    },
+    {
+      "id": "room-39915db2d75b",
+      "name": "主-501-503",
+      "campus_id": null,
+      "campus_name": "校区待确认",
+      "location_id": null,
+      "building_name": "主楼（待地图确认）",
+      "floor": 5,
+      "mapping_status": "unmapped"
+    },
+    {
+      "id": "room-bb0aafe69446",
+      "name": "体育场",
+      "campus_id": null,
+      "campus_name": "校区待确认",
+      "location_id": null,
+      "building_name": "体育场（类别待确认）",
+      "floor": null,
+      "mapping_status": "needs_review"
+    },
+    {
+      "id": "room-9faac4a7f13a",
+      "name": "公教楼-231",
+      "campus_id": "shahe",
+      "campus_name": "沙河校区",
+      "location_id": "way/1458664382",
+      "building_name": "公共教学楼",
+      "floor": 2,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-db817a392eb2",
+      "name": "公教楼-233",
+      "campus_id": "shahe",
+      "campus_name": "沙河校区",
+      "location_id": "way/1458664382",
+      "building_name": "公共教学楼",
+      "floor": 2,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-58b8382a3100",
+      "name": "公教楼-240",
+      "campus_id": "shahe",
+      "campus_name": "沙河校区",
+      "location_id": "way/1458664382",
+      "building_name": "公共教学楼",
+      "floor": 2,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-6692f950f2a4",
+      "name": "公教楼246",
+      "campus_id": "shahe",
+      "campus_name": "沙河校区",
+      "location_id": "way/1458664382",
+      "building_name": "公共教学楼",
+      "floor": 2,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-af623a9d4075",
+      "name": "南区实验楼B102",
+      "campus_id": null,
+      "campus_name": "校区待确认",
+      "location_id": null,
+      "building_name": "南区实验楼（待地图确认）",
+      "floor": 1,
+      "mapping_status": "unmapped"
+    },
+    {
+      "id": "room-13f7682efee6",
+      "name": "学-211",
+      "campus_id": null,
+      "campus_name": "校区待确认",
+      "location_id": null,
+      "building_name": "学楼（待地图确认）",
+      "floor": 2,
+      "mapping_status": "unmapped"
+    },
+    {
+      "id": "room-77db8adc97f6",
+      "name": "学-212",
+      "campus_id": null,
+      "campus_name": "校区待确认",
+      "location_id": null,
+      "building_name": "学楼（待地图确认）",
+      "floor": 2,
+      "mapping_status": "unmapped"
+    },
+    {
+      "id": "room-95b43f6feb0f",
+      "name": "学-310",
+      "campus_id": null,
+      "campus_name": "校区待确认",
+      "location_id": null,
+      "building_name": "学楼（待地图确认）",
+      "floor": 3,
+      "mapping_status": "unmapped"
+    },
+    {
+      "id": "room-212ff921d6a6",
+      "name": "学-一层大厅",
+      "campus_id": null,
+      "campus_name": "校区待确认",
+      "location_id": null,
+      "building_name": "学楼（待地图确认）",
+      "floor": 1,
+      "mapping_status": "needs_review"
+    },
+    {
+      "id": "room-9aefa8664e79",
+      "name": "实验楼101",
+      "campus_id": null,
+      "campus_name": "校区待确认",
+      "location_id": null,
+      "building_name": "实验楼（待地图确认）",
+      "floor": 1,
+      "mapping_status": "unmapped"
+    },
+    {
+      "id": "room-232c858c137b",
+      "name": "实验楼102",
+      "campus_id": null,
+      "campus_name": "校区待确认",
+      "location_id": null,
+      "building_name": "实验楼（待地图确认）",
+      "floor": 1,
+      "mapping_status": "unmapped"
+    },
+    {
+      "id": "room-50a551edeb40",
+      "name": "实验楼103",
+      "campus_id": null,
+      "campus_name": "校区待确认",
+      "location_id": null,
+      "building_name": "实验楼（待地图确认）",
+      "floor": 1,
+      "mapping_status": "unmapped"
+    },
+    {
+      "id": "room-5e0450b92dbe",
+      "name": "实验楼104",
+      "campus_id": null,
+      "campus_name": "校区待确认",
+      "location_id": null,
+      "building_name": "实验楼（待地图确认）",
+      "floor": 1,
+      "mapping_status": "unmapped"
+    },
+    {
+      "id": "room-be160208954f",
+      "name": "实验楼106室",
+      "campus_id": null,
+      "campus_name": "校区待确认",
+      "location_id": null,
+      "building_name": "实验楼（待地图确认）",
+      "floor": 1,
+      "mapping_status": "unmapped"
+    },
+    {
+      "id": "room-d36fd635f1c5",
+      "name": "实验楼107室",
+      "campus_id": null,
+      "campus_name": "校区待确认",
+      "location_id": null,
+      "building_name": "实验楼（待地图确认）",
+      "floor": 1,
+      "mapping_status": "unmapped"
+    },
+    {
+      "id": "room-ce9f54c2344b",
+      "name": "实验楼214",
+      "campus_id": null,
+      "campus_name": "校区待确认",
+      "location_id": null,
+      "building_name": "实验楼（待地图确认）",
+      "floor": 2,
+      "mapping_status": "unmapped"
+    },
+    {
+      "id": "room-21fe8349cafc",
+      "name": "实验楼215",
+      "campus_id": null,
+      "campus_name": "校区待确认",
+      "location_id": null,
+      "building_name": "实验楼（待地图确认）",
+      "floor": 2,
+      "mapping_status": "unmapped"
+    },
+    {
+      "id": "room-a9dd846eda37",
+      "name": "实验楼317",
+      "campus_id": null,
+      "campus_name": "校区待确认",
+      "location_id": null,
+      "building_name": "实验楼（待地图确认）",
+      "floor": 3,
+      "mapping_status": "unmapped"
+    },
+    {
+      "id": "room-96cff0b6abf9",
+      "name": "实验楼501室",
+      "campus_id": null,
+      "campus_name": "校区待确认",
+      "location_id": null,
+      "building_name": "实验楼（待地图确认）",
+      "floor": 5,
+      "mapping_status": "unmapped"
+    },
+    {
+      "id": "room-05a351a26b8e",
+      "name": "实验楼502室",
+      "campus_id": null,
+      "campus_name": "校区待确认",
+      "location_id": null,
+      "building_name": "实验楼（待地图确认）",
+      "floor": 5,
+      "mapping_status": "unmapped"
+    },
+    {
+      "id": "room-8372f4683c23",
+      "name": "实验楼506",
+      "campus_id": null,
+      "campus_name": "校区待确认",
+      "location_id": null,
+      "building_name": "实验楼（待地图确认）",
+      "floor": 5,
+      "mapping_status": "unmapped"
+    },
+    {
+      "id": "room-9c5eb6df6b3b",
+      "name": "实验楼507室",
+      "campus_id": null,
+      "campus_name": "校区待确认",
+      "location_id": null,
+      "building_name": "实验楼（待地图确认）",
+      "floor": 5,
+      "mapping_status": "unmapped"
+    },
+    {
+      "id": "room-7135e95c2fa5",
+      "name": "实验楼512",
+      "campus_id": null,
+      "campus_name": "校区待确认",
+      "location_id": null,
+      "building_name": "实验楼（待地图确认）",
+      "floor": 5,
+      "mapping_status": "unmapped"
+    },
+    {
+      "id": "room-419a25517061",
+      "name": "工程实验楼-113",
+      "campus_id": "shahe",
+      "campus_name": "沙河校区",
+      "location_id": "user-map/shahe/engineering-lab-s3",
+      "building_name": "工程实验楼（S3）",
+      "floor": 1,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-dec75bf910bf",
+      "name": "工程实验楼-123",
+      "campus_id": "shahe",
+      "campus_name": "沙河校区",
+      "location_id": "user-map/shahe/engineering-lab-s3",
+      "building_name": "工程实验楼（S3）",
+      "floor": 1,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-9a2392ce7420",
+      "name": "工程实验楼-125",
+      "campus_id": "shahe",
+      "campus_name": "沙河校区",
+      "location_id": "user-map/shahe/engineering-lab-s3",
+      "building_name": "工程实验楼（S3）",
+      "floor": 1,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-5ea770cd2e5a",
+      "name": "工程实验楼-127",
+      "campus_id": "shahe",
+      "campus_name": "沙河校区",
+      "location_id": "user-map/shahe/engineering-lab-s3",
+      "building_name": "工程实验楼（S3）",
+      "floor": 1,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-48917e878615",
+      "name": "工程实验楼-129",
+      "campus_id": "shahe",
+      "campus_name": "沙河校区",
+      "location_id": "user-map/shahe/engineering-lab-s3",
+      "building_name": "工程实验楼（S3）",
+      "floor": 1,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-f08c790e8e88",
+      "name": "工程实验楼-131",
+      "campus_id": "shahe",
+      "campus_name": "沙河校区",
+      "location_id": "user-map/shahe/engineering-lab-s3",
+      "building_name": "工程实验楼（S3）",
+      "floor": 1,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-a72c0813ba9f",
+      "name": "工程实验楼-133",
+      "campus_id": "shahe",
+      "campus_name": "沙河校区",
+      "location_id": "user-map/shahe/engineering-lab-s3",
+      "building_name": "工程实验楼（S3）",
+      "floor": 1,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-1081fcf739ee",
+      "name": "工程实验楼-135",
+      "campus_id": "shahe",
+      "campus_name": "沙河校区",
+      "location_id": "user-map/shahe/engineering-lab-s3",
+      "building_name": "工程实验楼（S3）",
+      "floor": 1,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-67d6357dbba2",
+      "name": "工程实验楼-137",
+      "campus_id": "shahe",
+      "campus_name": "沙河校区",
+      "location_id": "user-map/shahe/engineering-lab-s3",
+      "building_name": "工程实验楼（S3）",
+      "floor": 1,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-a7e655f2d85a",
+      "name": "工程实验楼-139",
+      "campus_id": "shahe",
+      "campus_name": "沙河校区",
+      "location_id": "user-map/shahe/engineering-lab-s3",
+      "building_name": "工程实验楼（S3）",
+      "floor": 1,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-5748bad80db7",
+      "name": "工程实验楼-205",
+      "campus_id": "shahe",
+      "campus_name": "沙河校区",
+      "location_id": "user-map/shahe/engineering-lab-s3",
+      "building_name": "工程实验楼（S3）",
+      "floor": 2,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-ea5d27b684fb",
+      "name": "工程实验楼-208",
+      "campus_id": "shahe",
+      "campus_name": "沙河校区",
+      "location_id": "user-map/shahe/engineering-lab-s3",
+      "building_name": "工程实验楼（S3）",
+      "floor": 2,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-6eaf1161babc",
+      "name": "工程实验楼-209",
+      "campus_id": "shahe",
+      "campus_name": "沙河校区",
+      "location_id": "user-map/shahe/engineering-lab-s3",
+      "building_name": "工程实验楼（S3）",
+      "floor": 2,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-ae1c848bba13",
+      "name": "工程实验楼-213",
+      "campus_id": "shahe",
+      "campus_name": "沙河校区",
+      "location_id": "user-map/shahe/engineering-lab-s3",
+      "building_name": "工程实验楼（S3）",
+      "floor": 2,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-528a9f4ddf7f",
+      "name": "工程实验楼-217",
+      "campus_id": "shahe",
+      "campus_name": "沙河校区",
+      "location_id": "user-map/shahe/engineering-lab-s3",
+      "building_name": "工程实验楼（S3）",
+      "floor": 2,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-7dc64522dfd0",
+      "name": "工程实验楼-234",
+      "campus_id": "shahe",
+      "campus_name": "沙河校区",
+      "location_id": "user-map/shahe/engineering-lab-s3",
+      "building_name": "工程实验楼（S3）",
+      "floor": 2,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-e5a28e80570c",
+      "name": "工程实验楼-238",
+      "campus_id": "shahe",
+      "campus_name": "沙河校区",
+      "location_id": "user-map/shahe/engineering-lab-s3",
+      "building_name": "工程实验楼（S3）",
+      "floor": 2,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-28c67123d286",
+      "name": "工程实验楼-242",
+      "campus_id": "shahe",
+      "campus_name": "沙河校区",
+      "location_id": "user-map/shahe/engineering-lab-s3",
+      "building_name": "工程实验楼（S3）",
+      "floor": 2,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-ccbc732d8d40",
+      "name": "工程实验楼-301",
+      "campus_id": "shahe",
+      "campus_name": "沙河校区",
+      "location_id": "user-map/shahe/engineering-lab-s3",
+      "building_name": "工程实验楼（S3）",
+      "floor": 3,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-16b866dff8cf",
+      "name": "工程实验楼-305",
+      "campus_id": "shahe",
+      "campus_name": "沙河校区",
+      "location_id": "user-map/shahe/engineering-lab-s3",
+      "building_name": "工程实验楼（S3）",
+      "floor": 3,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-1269b32d261f",
+      "name": "工程实验楼-308",
+      "campus_id": "shahe",
+      "campus_name": "沙河校区",
+      "location_id": "user-map/shahe/engineering-lab-s3",
+      "building_name": "工程实验楼（S3）",
+      "floor": 3,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-8cb78f94b028",
+      "name": "工程实验楼-309",
+      "campus_id": "shahe",
+      "campus_name": "沙河校区",
+      "location_id": "user-map/shahe/engineering-lab-s3",
+      "building_name": "工程实验楼（S3）",
+      "floor": 3,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-85848585062f",
+      "name": "工程实验楼-313",
+      "campus_id": "shahe",
+      "campus_name": "沙河校区",
+      "location_id": "user-map/shahe/engineering-lab-s3",
+      "building_name": "工程实验楼（S3）",
+      "floor": 3,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-db1337898976",
+      "name": "工程实验楼-321",
+      "campus_id": "shahe",
+      "campus_name": "沙河校区",
+      "location_id": "user-map/shahe/engineering-lab-s3",
+      "building_name": "工程实验楼（S3）",
+      "floor": 3,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-93482a365f5e",
+      "name": "工程实验楼-331",
+      "campus_id": "shahe",
+      "campus_name": "沙河校区",
+      "location_id": "user-map/shahe/engineering-lab-s3",
+      "building_name": "工程实验楼（S3）",
+      "floor": 3,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-33676e58a685",
+      "name": "教学实验综合楼-N103",
+      "campus_id": "shahe",
+      "campus_name": "沙河校区",
+      "location_id": "manual:shahe:integrated-teaching-n",
+      "building_name": "教学实验综合楼N楼",
+      "floor": 1,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-b3a4893db01c",
+      "name": "教学实验综合楼-N104",
+      "campus_id": "shahe",
+      "campus_name": "沙河校区",
+      "location_id": "manual:shahe:integrated-teaching-n",
+      "building_name": "教学实验综合楼N楼",
+      "floor": 1,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-2c23e22b7ccc",
+      "name": "教学实验综合楼-N105",
+      "campus_id": "shahe",
+      "campus_name": "沙河校区",
+      "location_id": "manual:shahe:integrated-teaching-n",
+      "building_name": "教学实验综合楼N楼",
+      "floor": 1,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-5db285cdd2b6",
+      "name": "教学实验综合楼-N108",
+      "campus_id": "shahe",
+      "campus_name": "沙河校区",
+      "location_id": "manual:shahe:integrated-teaching-n",
+      "building_name": "教学实验综合楼N楼",
+      "floor": 1,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-45f9f3f3f91b",
+      "name": "教学实验综合楼-N110",
+      "campus_id": "shahe",
+      "campus_name": "沙河校区",
+      "location_id": "manual:shahe:integrated-teaching-n",
+      "building_name": "教学实验综合楼N楼",
+      "floor": 1,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-928e445e9940",
+      "name": "教学实验综合楼-N111",
+      "campus_id": "shahe",
+      "campus_name": "沙河校区",
+      "location_id": "manual:shahe:integrated-teaching-n",
+      "building_name": "教学实验综合楼N楼",
+      "floor": 1,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-64074d6a1a5c",
+      "name": "教学实验综合楼-N113",
+      "campus_id": "shahe",
+      "campus_name": "沙河校区",
+      "location_id": "manual:shahe:integrated-teaching-n",
+      "building_name": "教学实验综合楼N楼",
+      "floor": 1,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-28bb7d1272b4",
+      "name": "教学实验综合楼-N116",
+      "campus_id": "shahe",
+      "campus_name": "沙河校区",
+      "location_id": "manual:shahe:integrated-teaching-n",
+      "building_name": "教学实验综合楼N楼",
+      "floor": 1,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-f6c132b9c8a0",
+      "name": "教学实验综合楼-N118",
+      "campus_id": "shahe",
+      "campus_name": "沙河校区",
+      "location_id": "manual:shahe:integrated-teaching-n",
+      "building_name": "教学实验综合楼N楼",
+      "floor": 1,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-0feb4afff002",
+      "name": "教学实验综合楼-N119",
+      "campus_id": "shahe",
+      "campus_name": "沙河校区",
+      "location_id": "manual:shahe:integrated-teaching-n",
+      "building_name": "教学实验综合楼N楼",
+      "floor": 1,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-4f295f07dd31",
+      "name": "教学实验综合楼-N201",
+      "campus_id": "shahe",
+      "campus_name": "沙河校区",
+      "location_id": "manual:shahe:integrated-teaching-n",
+      "building_name": "教学实验综合楼N楼",
+      "floor": 2,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-6d9c7a7c56f4",
+      "name": "教学实验综合楼-N206",
+      "campus_id": "shahe",
+      "campus_name": "沙河校区",
+      "location_id": "manual:shahe:integrated-teaching-n",
+      "building_name": "教学实验综合楼N楼",
+      "floor": 2,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-ee740595c7ed",
+      "name": "教学实验综合楼-N207",
+      "campus_id": "shahe",
+      "campus_name": "沙河校区",
+      "location_id": "manual:shahe:integrated-teaching-n",
+      "building_name": "教学实验综合楼N楼",
+      "floor": 2,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-c9f95925906a",
+      "name": "教学实验综合楼-N208",
+      "campus_id": "shahe",
+      "campus_name": "沙河校区",
+      "location_id": "manual:shahe:integrated-teaching-n",
+      "building_name": "教学实验综合楼N楼",
+      "floor": 2,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-0d44eb673929",
+      "name": "教学实验综合楼-N209",
+      "campus_id": "shahe",
+      "campus_name": "沙河校区",
+      "location_id": "manual:shahe:integrated-teaching-n",
+      "building_name": "教学实验综合楼N楼",
+      "floor": 2,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-6d7ba2457c16",
+      "name": "教学实验综合楼-N214",
+      "campus_id": "shahe",
+      "campus_name": "沙河校区",
+      "location_id": "manual:shahe:integrated-teaching-n",
+      "building_name": "教学实验综合楼N楼",
+      "floor": 2,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-7af3aee73ab1",
+      "name": "教学实验综合楼-N215",
+      "campus_id": "shahe",
+      "campus_name": "沙河校区",
+      "location_id": "manual:shahe:integrated-teaching-n",
+      "building_name": "教学实验综合楼N楼",
+      "floor": 2,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-d3d6e6cf0a45",
+      "name": "教学实验综合楼-N216",
+      "campus_id": "shahe",
+      "campus_name": "沙河校区",
+      "location_id": "manual:shahe:integrated-teaching-n",
+      "building_name": "教学实验综合楼N楼",
+      "floor": 2,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-310b8b71806b",
+      "name": "教学实验综合楼-N301",
+      "campus_id": "shahe",
+      "campus_name": "沙河校区",
+      "location_id": "manual:shahe:integrated-teaching-n",
+      "building_name": "教学实验综合楼N楼",
+      "floor": 3,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-b14e186bbe87",
+      "name": "教学实验综合楼-N302",
+      "campus_id": "shahe",
+      "campus_name": "沙河校区",
+      "location_id": "manual:shahe:integrated-teaching-n",
+      "building_name": "教学实验综合楼N楼",
+      "floor": 3,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-9a8ebabfc33c",
+      "name": "教学实验综合楼-N307",
+      "campus_id": "shahe",
+      "campus_name": "沙河校区",
+      "location_id": "manual:shahe:integrated-teaching-n",
+      "building_name": "教学实验综合楼N楼",
+      "floor": 3,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-e1a64f912856",
+      "name": "教学实验综合楼-N308",
+      "campus_id": "shahe",
+      "campus_name": "沙河校区",
+      "location_id": "manual:shahe:integrated-teaching-n",
+      "building_name": "教学实验综合楼N楼",
+      "floor": 3,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-82baeeb26c79",
+      "name": "教学实验综合楼-N309",
+      "campus_id": "shahe",
+      "campus_name": "沙河校区",
+      "location_id": "manual:shahe:integrated-teaching-n",
+      "building_name": "教学实验综合楼N楼",
+      "floor": 3,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-29e697aa67ea",
+      "name": "教学实验综合楼-N315",
+      "campus_id": "shahe",
+      "campus_name": "沙河校区",
+      "location_id": "manual:shahe:integrated-teaching-n",
+      "building_name": "教学实验综合楼N楼",
+      "floor": 3,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-a3911f91dc28",
+      "name": "教学实验综合楼-N318",
+      "campus_id": "shahe",
+      "campus_name": "沙河校区",
+      "location_id": "manual:shahe:integrated-teaching-n",
+      "building_name": "教学实验综合楼N楼",
+      "floor": 3,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-b8b433123efd",
+      "name": "教学实验综合楼-N319",
+      "campus_id": "shahe",
+      "campus_name": "沙河校区",
+      "location_id": "manual:shahe:integrated-teaching-n",
+      "building_name": "教学实验综合楼N楼",
+      "floor": 3,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-834c10d036ee",
+      "name": "教学实验综合楼-N327",
+      "campus_id": "shahe",
+      "campus_name": "沙河校区",
+      "location_id": "manual:shahe:integrated-teaching-n",
+      "building_name": "教学实验综合楼N楼",
+      "floor": 3,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-ba912fe63bc5",
+      "name": "教学实验综合楼-N328",
+      "campus_id": "shahe",
+      "campus_name": "沙河校区",
+      "location_id": "manual:shahe:integrated-teaching-n",
+      "building_name": "教学实验综合楼N楼",
+      "floor": 3,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-1fcf73008105",
+      "name": "教学实验综合楼-N403",
+      "campus_id": "shahe",
+      "campus_name": "沙河校区",
+      "location_id": "manual:shahe:integrated-teaching-n",
+      "building_name": "教学实验综合楼N楼",
+      "floor": 4,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-130f32e80722",
+      "name": "教学实验综合楼-N411",
+      "campus_id": "shahe",
+      "campus_name": "沙河校区",
+      "location_id": "manual:shahe:integrated-teaching-n",
+      "building_name": "教学实验综合楼N楼",
+      "floor": 4,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-4581f9427d06",
+      "name": "教学实验综合楼-N412",
+      "campus_id": "shahe",
+      "campus_name": "沙河校区",
+      "location_id": "manual:shahe:integrated-teaching-n",
+      "building_name": "教学实验综合楼N楼",
+      "floor": 4,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-116411cd9bda",
+      "name": "教学实验综合楼-N414",
+      "campus_id": "shahe",
+      "campus_name": "沙河校区",
+      "location_id": "manual:shahe:integrated-teaching-n",
+      "building_name": "教学实验综合楼N楼",
+      "floor": 4,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-66043d3864cc",
+      "name": "教学实验综合楼-N415",
+      "campus_id": "shahe",
+      "campus_name": "沙河校区",
+      "location_id": "manual:shahe:integrated-teaching-n",
+      "building_name": "教学实验综合楼N楼",
+      "floor": 4,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-700278d7fdbe",
+      "name": "教学实验综合楼-N420",
+      "campus_id": "shahe",
+      "campus_name": "沙河校区",
+      "location_id": "manual:shahe:integrated-teaching-n",
+      "building_name": "教学实验综合楼N楼",
+      "floor": 4,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-14024d652713",
+      "name": "教学实验综合楼-N423",
+      "campus_id": "shahe",
+      "campus_name": "沙河校区",
+      "location_id": "manual:shahe:integrated-teaching-n",
+      "building_name": "教学实验综合楼N楼",
+      "floor": 4,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-2bdb93491b15",
+      "name": "教学实验综合楼-N424",
+      "campus_id": "shahe",
+      "campus_name": "沙河校区",
+      "location_id": "manual:shahe:integrated-teaching-n",
+      "building_name": "教学实验综合楼N楼",
+      "floor": 4,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-37515709d173",
+      "name": "教学实验综合楼-N426",
+      "campus_id": "shahe",
+      "campus_name": "沙河校区",
+      "location_id": "manual:shahe:integrated-teaching-n",
+      "building_name": "教学实验综合楼N楼",
+      "floor": 4,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-9c547cc6e9a8",
+      "name": "教学实验综合楼-N507",
+      "campus_id": "shahe",
+      "campus_name": "沙河校区",
+      "location_id": "manual:shahe:integrated-teaching-n",
+      "building_name": "教学实验综合楼N楼",
+      "floor": 5,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-91d0aacb6ff0",
+      "name": "教学实验综合楼-N511",
+      "campus_id": "shahe",
+      "campus_name": "沙河校区",
+      "location_id": "manual:shahe:integrated-teaching-n",
+      "building_name": "教学实验综合楼N楼",
+      "floor": 5,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-6b06c689894a",
+      "name": "教学实验综合楼-N513",
+      "campus_id": "shahe",
+      "campus_name": "沙河校区",
+      "location_id": "manual:shahe:integrated-teaching-n",
+      "building_name": "教学实验综合楼N楼",
+      "floor": 5,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-dca7b8ada8c2",
+      "name": "教学实验综合楼-N516",
+      "campus_id": "shahe",
+      "campus_name": "沙河校区",
+      "location_id": "manual:shahe:integrated-teaching-n",
+      "building_name": "教学实验综合楼N楼",
+      "floor": 5,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-2ae28dc5eddf",
+      "name": "教学实验综合楼-N524（研究生上课用）",
+      "campus_id": "shahe",
+      "campus_name": "沙河校区",
+      "location_id": "manual:shahe:integrated-teaching-n",
+      "building_name": "教学实验综合楼N楼",
+      "floor": 5,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-4b63aa14273c",
+      "name": "教学实验综合楼-S103",
+      "campus_id": "shahe",
+      "campus_name": "沙河校区",
+      "location_id": "manual:shahe:integrated-teaching-s",
+      "building_name": "教学实验综合楼S楼",
+      "floor": 1,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-bd4699864e5d",
+      "name": "教学实验综合楼-S104",
+      "campus_id": "shahe",
+      "campus_name": "沙河校区",
+      "location_id": "manual:shahe:integrated-teaching-s",
+      "building_name": "教学实验综合楼S楼",
+      "floor": 1,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-7debd634c840",
+      "name": "教学实验综合楼-S106",
+      "campus_id": "shahe",
+      "campus_name": "沙河校区",
+      "location_id": "manual:shahe:integrated-teaching-s",
+      "building_name": "教学实验综合楼S楼",
+      "floor": 1,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-49127e1a5ab9",
+      "name": "教学实验综合楼-S107",
+      "campus_id": "shahe",
+      "campus_name": "沙河校区",
+      "location_id": "manual:shahe:integrated-teaching-s",
+      "building_name": "教学实验综合楼S楼",
+      "floor": 1,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-d98222e5a035",
+      "name": "教学实验综合楼-S109",
+      "campus_id": "shahe",
+      "campus_name": "沙河校区",
+      "location_id": "manual:shahe:integrated-teaching-s",
+      "building_name": "教学实验综合楼S楼",
+      "floor": 1,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-8605ddfe05ad",
+      "name": "教学实验综合楼-S112",
+      "campus_id": "shahe",
+      "campus_name": "沙河校区",
+      "location_id": "manual:shahe:integrated-teaching-s",
+      "building_name": "教学实验综合楼S楼",
+      "floor": 1,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-5cb37859db5b",
+      "name": "教学实验综合楼-S113",
+      "campus_id": "shahe",
+      "campus_name": "沙河校区",
+      "location_id": "manual:shahe:integrated-teaching-s",
+      "building_name": "教学实验综合楼S楼",
+      "floor": 1,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-667d96af3224",
+      "name": "教学实验综合楼-S114",
+      "campus_id": "shahe",
+      "campus_name": "沙河校区",
+      "location_id": "manual:shahe:integrated-teaching-s",
+      "building_name": "教学实验综合楼S楼",
+      "floor": 1,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-0fd9f227c324",
+      "name": "教学实验综合楼-S118",
+      "campus_id": "shahe",
+      "campus_name": "沙河校区",
+      "location_id": "manual:shahe:integrated-teaching-s",
+      "building_name": "教学实验综合楼S楼",
+      "floor": 1,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-781ff47a4253",
+      "name": "教学实验综合楼-S119",
+      "campus_id": "shahe",
+      "campus_name": "沙河校区",
+      "location_id": "manual:shahe:integrated-teaching-s",
+      "building_name": "教学实验综合楼S楼",
+      "floor": 1,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-f039cd1f5579",
+      "name": "教学实验综合楼-S202",
+      "campus_id": "shahe",
+      "campus_name": "沙河校区",
+      "location_id": "manual:shahe:integrated-teaching-s",
+      "building_name": "教学实验综合楼S楼",
+      "floor": 2,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-dcc55148dd12",
+      "name": "教学实验综合楼-S205",
+      "campus_id": "shahe",
+      "campus_name": "沙河校区",
+      "location_id": "manual:shahe:integrated-teaching-s",
+      "building_name": "教学实验综合楼S楼",
+      "floor": 2,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-d70ee662cba8",
+      "name": "教学实验综合楼-S207",
+      "campus_id": "shahe",
+      "campus_name": "沙河校区",
+      "location_id": "manual:shahe:integrated-teaching-s",
+      "building_name": "教学实验综合楼S楼",
+      "floor": 2,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-1a37ca8021f0",
+      "name": "教学实验综合楼-S208",
+      "campus_id": "shahe",
+      "campus_name": "沙河校区",
+      "location_id": "manual:shahe:integrated-teaching-s",
+      "building_name": "教学实验综合楼S楼",
+      "floor": 2,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-59cda5ac9750",
+      "name": "教学实验综合楼-S210",
+      "campus_id": "shahe",
+      "campus_name": "沙河校区",
+      "location_id": "manual:shahe:integrated-teaching-s",
+      "building_name": "教学实验综合楼S楼",
+      "floor": 2,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-b887457929f8",
+      "name": "教学实验综合楼-S211",
+      "campus_id": "shahe",
+      "campus_name": "沙河校区",
+      "location_id": "manual:shahe:integrated-teaching-s",
+      "building_name": "教学实验综合楼S楼",
+      "floor": 2,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-77322f9e3286",
+      "name": "教学实验综合楼-S215",
+      "campus_id": "shahe",
+      "campus_name": "沙河校区",
+      "location_id": "manual:shahe:integrated-teaching-s",
+      "building_name": "教学实验综合楼S楼",
+      "floor": 2,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-5964f5b8c7e9",
+      "name": "教学实验综合楼-S216",
+      "campus_id": "shahe",
+      "campus_name": "沙河校区",
+      "location_id": "manual:shahe:integrated-teaching-s",
+      "building_name": "教学实验综合楼S楼",
+      "floor": 2,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-3765355c50f9",
+      "name": "教学实验综合楼-S301",
+      "campus_id": "shahe",
+      "campus_name": "沙河校区",
+      "location_id": "manual:shahe:integrated-teaching-s",
+      "building_name": "教学实验综合楼S楼",
+      "floor": 3,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-2485b72c9e96",
+      "name": "教学实验综合楼-S302",
+      "campus_id": "shahe",
+      "campus_name": "沙河校区",
+      "location_id": "manual:shahe:integrated-teaching-s",
+      "building_name": "教学实验综合楼S楼",
+      "floor": 3,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-015befe9d415",
+      "name": "教学实验综合楼-S307",
+      "campus_id": "shahe",
+      "campus_name": "沙河校区",
+      "location_id": "manual:shahe:integrated-teaching-s",
+      "building_name": "教学实验综合楼S楼",
+      "floor": 3,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-e7823eafa89c",
+      "name": "教学实验综合楼-S308",
+      "campus_id": "shahe",
+      "campus_name": "沙河校区",
+      "location_id": "manual:shahe:integrated-teaching-s",
+      "building_name": "教学实验综合楼S楼",
+      "floor": 3,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-9d336eab67cf",
+      "name": "教学实验综合楼-S315",
+      "campus_id": "shahe",
+      "campus_name": "沙河校区",
+      "location_id": "manual:shahe:integrated-teaching-s",
+      "building_name": "教学实验综合楼S楼",
+      "floor": 3,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-dc8850aee539",
+      "name": "教学实验综合楼-S318",
+      "campus_id": "shahe",
+      "campus_name": "沙河校区",
+      "location_id": "manual:shahe:integrated-teaching-s",
+      "building_name": "教学实验综合楼S楼",
+      "floor": 3,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-fad68f6a4693",
+      "name": "教学实验综合楼-S319",
+      "campus_id": "shahe",
+      "campus_name": "沙河校区",
+      "location_id": "manual:shahe:integrated-teaching-s",
+      "building_name": "教学实验综合楼S楼",
+      "floor": 3,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-83fabf0a5f73",
+      "name": "教学实验综合楼-S323",
+      "campus_id": "shahe",
+      "campus_name": "沙河校区",
+      "location_id": "manual:shahe:integrated-teaching-s",
+      "building_name": "教学实验综合楼S楼",
+      "floor": 3,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-1cf9c0e7fc45",
+      "name": "教学实验综合楼-S327",
+      "campus_id": "shahe",
+      "campus_name": "沙河校区",
+      "location_id": "manual:shahe:integrated-teaching-s",
+      "building_name": "教学实验综合楼S楼",
+      "floor": 3,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-72a81d974c1c",
+      "name": "教学实验综合楼-S404",
+      "campus_id": "shahe",
+      "campus_name": "沙河校区",
+      "location_id": "manual:shahe:integrated-teaching-s",
+      "building_name": "教学实验综合楼S楼",
+      "floor": 4,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-e41efaaddbea",
+      "name": "教学实验综合楼-S406",
+      "campus_id": "shahe",
+      "campus_name": "沙河校区",
+      "location_id": "manual:shahe:integrated-teaching-s",
+      "building_name": "教学实验综合楼S楼",
+      "floor": 4,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-346ae7c9e8e8",
+      "name": "教学实验综合楼-S412",
+      "campus_id": "shahe",
+      "campus_name": "沙河校区",
+      "location_id": "manual:shahe:integrated-teaching-s",
+      "building_name": "教学实验综合楼S楼",
+      "floor": 4,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-8db35800d67d",
+      "name": "教学实验综合楼-S415",
+      "campus_id": "shahe",
+      "campus_name": "沙河校区",
+      "location_id": "manual:shahe:integrated-teaching-s",
+      "building_name": "教学实验综合楼S楼",
+      "floor": 4,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-37fb5422bc1d",
+      "name": "教学实验综合楼-S418",
+      "campus_id": "shahe",
+      "campus_name": "沙河校区",
+      "location_id": "manual:shahe:integrated-teaching-s",
+      "building_name": "教学实验综合楼S楼",
+      "floor": 4,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-577eb9d3cc7a",
+      "name": "教学实验综合楼-S419",
+      "campus_id": "shahe",
+      "campus_name": "沙河校区",
+      "location_id": "manual:shahe:integrated-teaching-s",
+      "building_name": "教学实验综合楼S楼",
+      "floor": 4,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-f48872a07069",
+      "name": "教学实验综合楼-S422",
+      "campus_id": "shahe",
+      "campus_name": "沙河校区",
+      "location_id": "manual:shahe:integrated-teaching-s",
+      "building_name": "教学实验综合楼S楼",
+      "floor": 4,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-998ecde184ae",
+      "name": "教学实验综合楼-S423",
+      "campus_id": "shahe",
+      "campus_name": "沙河校区",
+      "location_id": "manual:shahe:integrated-teaching-s",
+      "building_name": "教学实验综合楼S楼",
+      "floor": 4,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-e9c5dc88453f",
+      "name": "教学实验综合楼-S502",
+      "campus_id": "shahe",
+      "campus_name": "沙河校区",
+      "location_id": "manual:shahe:integrated-teaching-s",
+      "building_name": "教学实验综合楼S楼",
+      "floor": 5,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-7c6da592d637",
+      "name": "教学实验综合楼-S507",
+      "campus_id": "shahe",
+      "campus_name": "沙河校区",
+      "location_id": "manual:shahe:integrated-teaching-s",
+      "building_name": "教学实验综合楼S楼",
+      "floor": 5,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-def3bf7f0e87",
+      "name": "教学实验综合楼-S508",
+      "campus_id": "shahe",
+      "campus_name": "沙河校区",
+      "location_id": "manual:shahe:integrated-teaching-s",
+      "building_name": "教学实验综合楼S楼",
+      "floor": 5,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-10e85379aa5c",
+      "name": "教学实验综合楼-S509",
+      "campus_id": "shahe",
+      "campus_name": "沙河校区",
+      "location_id": "manual:shahe:integrated-teaching-s",
+      "building_name": "教学实验综合楼S楼",
+      "floor": 5,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-975bfc5ad1af",
+      "name": "教学实验综合楼-S510",
+      "campus_id": "shahe",
+      "campus_name": "沙河校区",
+      "location_id": "manual:shahe:integrated-teaching-s",
+      "building_name": "教学实验综合楼S楼",
+      "floor": 5,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-1c85e7346683",
+      "name": "教学实验综合楼-S513",
+      "campus_id": "shahe",
+      "campus_name": "沙河校区",
+      "location_id": "manual:shahe:integrated-teaching-s",
+      "building_name": "教学实验综合楼S楼",
+      "floor": 5,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-e748974e4ebe",
+      "name": "教学实验综合楼-S518（预科）",
+      "campus_id": "shahe",
+      "campus_name": "沙河校区",
+      "location_id": "manual:shahe:integrated-teaching-s",
+      "building_name": "教学实验综合楼S楼",
+      "floor": 5,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-ee6dbffa0e60",
+      "name": "教学实验综合楼-S522（预科）",
+      "campus_id": "shahe",
+      "campus_name": "沙河校区",
+      "location_id": "manual:shahe:integrated-teaching-s",
+      "building_name": "教学实验综合楼S楼",
+      "floor": 5,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-af305e3d1cc0",
+      "name": "教学实验综合楼-S523（预科）",
+      "campus_id": "shahe",
+      "campus_name": "沙河校区",
+      "location_id": "manual:shahe:integrated-teaching-s",
+      "building_name": "教学实验综合楼S楼",
+      "floor": 5,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-5907fc16da7a",
+      "name": "教学楼214室",
+      "campus_id": null,
+      "campus_name": "校区待确认",
+      "location_id": null,
+      "building_name": "教学楼（待地图确认）",
+      "floor": 2,
+      "mapping_status": "unmapped"
+    },
+    {
+      "id": "room-9085f4a6714c",
+      "name": "数媒楼102",
+      "campus_id": "shahe",
+      "campus_name": "沙河校区",
+      "location_id": "way/1099680764",
+      "building_name": "数字媒体与设计艺术学院楼",
+      "floor": 1,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-b2a2a3ad05f4",
+      "name": "数媒楼104",
+      "campus_id": "shahe",
+      "campus_name": "沙河校区",
+      "location_id": "way/1099680764",
+      "building_name": "数字媒体与设计艺术学院楼",
+      "floor": 1,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-4df9fc7a2bf2",
+      "name": "数媒楼215",
+      "campus_id": "shahe",
+      "campus_name": "沙河校区",
+      "location_id": "way/1099680764",
+      "building_name": "数字媒体与设计艺术学院楼",
+      "floor": 2,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-f1271290d605",
+      "name": "数媒楼508",
+      "campus_id": "shahe",
+      "campus_name": "沙河校区",
+      "location_id": "way/1099680764",
+      "building_name": "数字媒体与设计艺术学院楼",
+      "floor": 5,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-37a54ed3494c",
+      "name": "数媒楼513",
+      "campus_id": "shahe",
+      "campus_name": "沙河校区",
+      "location_id": "way/1099680764",
+      "building_name": "数字媒体与设计艺术学院楼",
+      "floor": 5,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-7cea8792ba32",
+      "name": "新科研-343",
+      "campus_id": null,
+      "campus_name": "校区待确认",
+      "location_id": null,
+      "building_name": "新科研楼（待地图确认）",
+      "floor": 3,
+      "mapping_status": "unmapped"
+    },
+    {
+      "id": "room-4c3d7ab85bcb",
+      "name": "智工楼110",
+      "campus_id": "shahe",
+      "campus_name": "沙河校区",
+      "location_id": "user-map/shahe/intelligent-engineering-school",
+      "building_name": "智能工程与自动化学院楼",
+      "floor": 1,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-75b45b045ba7",
+      "name": "智慧教学楼-102",
+      "campus_id": "shahe",
+      "campus_name": "沙河校区",
+      "location_id": "user-map/shahe/smart-teaching-s1",
+      "building_name": "智慧教学楼（S1）",
+      "floor": 1,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-b48161b7dbc8",
+      "name": "智慧教学楼-105",
+      "campus_id": "shahe",
+      "campus_name": "沙河校区",
+      "location_id": "user-map/shahe/smart-teaching-s1",
+      "building_name": "智慧教学楼（S1）",
+      "floor": 1,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-230a8bfaeea1",
+      "name": "智慧教学楼-106",
+      "campus_id": "shahe",
+      "campus_name": "沙河校区",
+      "location_id": "user-map/shahe/smart-teaching-s1",
+      "building_name": "智慧教学楼（S1）",
+      "floor": 1,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-8627ff19b6fe",
+      "name": "智慧教学楼-109",
+      "campus_id": "shahe",
+      "campus_name": "沙河校区",
+      "location_id": "user-map/shahe/smart-teaching-s1",
+      "building_name": "智慧教学楼（S1）",
+      "floor": 1,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-6af73d12fe3f",
+      "name": "智慧教学楼-110",
+      "campus_id": "shahe",
+      "campus_name": "沙河校区",
+      "location_id": "user-map/shahe/smart-teaching-s1",
+      "building_name": "智慧教学楼（S1）",
+      "floor": 1,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-7ce1150db7d1",
+      "name": "智慧教学楼-113",
+      "campus_id": "shahe",
+      "campus_name": "沙河校区",
+      "location_id": "user-map/shahe/smart-teaching-s1",
+      "building_name": "智慧教学楼（S1）",
+      "floor": 1,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-c0556ded07dd",
+      "name": "智慧教学楼-114",
+      "campus_id": "shahe",
+      "campus_name": "沙河校区",
+      "location_id": "user-map/shahe/smart-teaching-s1",
+      "building_name": "智慧教学楼（S1）",
+      "floor": 1,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-7cf2827945f3",
+      "name": "智慧教学楼-117",
+      "campus_id": "shahe",
+      "campus_name": "沙河校区",
+      "location_id": "user-map/shahe/smart-teaching-s1",
+      "building_name": "智慧教学楼（S1）",
+      "floor": 1,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-e8e35bf55eef",
+      "name": "智慧教学楼-202",
+      "campus_id": "shahe",
+      "campus_name": "沙河校区",
+      "location_id": "user-map/shahe/smart-teaching-s1",
+      "building_name": "智慧教学楼（S1）",
+      "floor": 2,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-b5576244817e",
+      "name": "智慧教学楼-205",
+      "campus_id": "shahe",
+      "campus_name": "沙河校区",
+      "location_id": "user-map/shahe/smart-teaching-s1",
+      "building_name": "智慧教学楼（S1）",
+      "floor": 2,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-a0b82219035c",
+      "name": "智慧教学楼-206",
+      "campus_id": "shahe",
+      "campus_name": "沙河校区",
+      "location_id": "user-map/shahe/smart-teaching-s1",
+      "building_name": "智慧教学楼（S1）",
+      "floor": 2,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-875fb55e04e4",
+      "name": "智慧教学楼-209",
+      "campus_id": "shahe",
+      "campus_name": "沙河校区",
+      "location_id": "user-map/shahe/smart-teaching-s1",
+      "building_name": "智慧教学楼（S1）",
+      "floor": 2,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-26f6b332d908",
+      "name": "智慧教学楼-213",
+      "campus_id": "shahe",
+      "campus_name": "沙河校区",
+      "location_id": "user-map/shahe/smart-teaching-s1",
+      "building_name": "智慧教学楼（S1）",
+      "floor": 2,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-2aa92e8ed6c2",
+      "name": "智慧教学楼-302",
+      "campus_id": "shahe",
+      "campus_name": "沙河校区",
+      "location_id": "user-map/shahe/smart-teaching-s1",
+      "building_name": "智慧教学楼（S1）",
+      "floor": 3,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-27e58ed5611f",
+      "name": "智慧教学楼-305",
+      "campus_id": "shahe",
+      "campus_name": "沙河校区",
+      "location_id": "user-map/shahe/smart-teaching-s1",
+      "building_name": "智慧教学楼（S1）",
+      "floor": 3,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-7f66d7add323",
+      "name": "智慧教学楼-306",
+      "campus_id": "shahe",
+      "campus_name": "沙河校区",
+      "location_id": "user-map/shahe/smart-teaching-s1",
+      "building_name": "智慧教学楼（S1）",
+      "floor": 3,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-f7d8bae49854",
+      "name": "智慧教学楼-309",
+      "campus_id": "shahe",
+      "campus_name": "沙河校区",
+      "location_id": "user-map/shahe/smart-teaching-s1",
+      "building_name": "智慧教学楼（S1）",
+      "floor": 3,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-2104d350d533",
+      "name": "智慧教学楼-310",
+      "campus_id": "shahe",
+      "campus_name": "沙河校区",
+      "location_id": "user-map/shahe/smart-teaching-s1",
+      "building_name": "智慧教学楼（S1）",
+      "floor": 3,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-7d637438a269",
+      "name": "智慧教学楼-313",
+      "campus_id": "shahe",
+      "campus_name": "沙河校区",
+      "location_id": "user-map/shahe/smart-teaching-s1",
+      "building_name": "智慧教学楼（S1）",
+      "floor": 3,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-2da7bbdbfa4e",
+      "name": "智慧教学楼-314",
+      "campus_id": "shahe",
+      "campus_name": "沙河校区",
+      "location_id": "user-map/shahe/smart-teaching-s1",
+      "building_name": "智慧教学楼（S1）",
+      "floor": 3,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-1fc0f599fb89",
+      "name": "智慧教学楼-317",
+      "campus_id": "shahe",
+      "campus_name": "沙河校区",
+      "location_id": "user-map/shahe/smart-teaching-s1",
+      "building_name": "智慧教学楼（S1）",
+      "floor": 3,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-5685deb7b445",
+      "name": "智慧教学楼-402",
+      "campus_id": "shahe",
+      "campus_name": "沙河校区",
+      "location_id": "user-map/shahe/smart-teaching-s1",
+      "building_name": "智慧教学楼（S1）",
+      "floor": 4,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-0edca1cfe83c",
+      "name": "智慧教学楼-405",
+      "campus_id": "shahe",
+      "campus_name": "沙河校区",
+      "location_id": "user-map/shahe/smart-teaching-s1",
+      "building_name": "智慧教学楼（S1）",
+      "floor": 4,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-84a4fd1cfcd1",
+      "name": "智慧教学楼-406",
+      "campus_id": "shahe",
+      "campus_name": "沙河校区",
+      "location_id": "user-map/shahe/smart-teaching-s1",
+      "building_name": "智慧教学楼（S1）",
+      "floor": 4,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-291ae4771811",
+      "name": "智慧教学楼-409",
+      "campus_id": "shahe",
+      "campus_name": "沙河校区",
+      "location_id": "user-map/shahe/smart-teaching-s1",
+      "building_name": "智慧教学楼（S1）",
+      "floor": 4,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-8a89f9831ba3",
+      "name": "智慧教学楼-410",
+      "campus_id": "shahe",
+      "campus_name": "沙河校区",
+      "location_id": "user-map/shahe/smart-teaching-s1",
+      "building_name": "智慧教学楼（S1）",
+      "floor": 4,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-31df2f65c135",
+      "name": "智慧教学楼-413",
+      "campus_id": "shahe",
+      "campus_name": "沙河校区",
+      "location_id": "user-map/shahe/smart-teaching-s1",
+      "building_name": "智慧教学楼（S1）",
+      "floor": 4,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-cea9fdf21c81",
+      "name": "智慧教学楼-414",
+      "campus_id": "shahe",
+      "campus_name": "沙河校区",
+      "location_id": "user-map/shahe/smart-teaching-s1",
+      "building_name": "智慧教学楼（S1）",
+      "floor": 4,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-b16abe92693f",
+      "name": "智慧教学楼-417",
+      "campus_id": "shahe",
+      "campus_name": "沙河校区",
+      "location_id": "user-map/shahe/smart-teaching-s1",
+      "building_name": "智慧教学楼（S1）",
+      "floor": 4,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-b2d8d82f83a7",
+      "name": "智慧教学楼-502",
+      "campus_id": "shahe",
+      "campus_name": "沙河校区",
+      "location_id": "user-map/shahe/smart-teaching-s1",
+      "building_name": "智慧教学楼（S1）",
+      "floor": 5,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-0a42cdf3cfe4",
+      "name": "智慧教学楼-509",
+      "campus_id": "shahe",
+      "campus_name": "沙河校区",
+      "location_id": "user-map/shahe/smart-teaching-s1",
+      "building_name": "智慧教学楼（S1）",
+      "floor": 5,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-0d30ed3ac8fa",
+      "name": "智慧教学楼-510",
+      "campus_id": "shahe",
+      "campus_name": "沙河校区",
+      "location_id": "user-map/shahe/smart-teaching-s1",
+      "building_name": "智慧教学楼（S1）",
+      "floor": 5,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-13021bb4efdf",
+      "name": "智慧教学楼-513",
+      "campus_id": "shahe",
+      "campus_name": "沙河校区",
+      "location_id": "user-map/shahe/smart-teaching-s1",
+      "building_name": "智慧教学楼（S1）",
+      "floor": 5,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-935ccbec97c9",
+      "name": "智慧教学楼-514",
+      "campus_id": "shahe",
+      "campus_name": "沙河校区",
+      "location_id": "user-map/shahe/smart-teaching-s1",
+      "building_name": "智慧教学楼（S1）",
+      "floor": 5,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-deccf3228f0c",
+      "name": "未来学习大楼-101",
+      "campus_id": "xitucheng",
+      "campus_name": "西土城路校区",
+      "location_id": "way/399008789",
+      "building_name": "未来学习大楼",
+      "floor": 1,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-3602ec60287e",
+      "name": "未来学习大楼-105",
+      "campus_id": "xitucheng",
+      "campus_name": "西土城路校区",
+      "location_id": "way/399008789",
+      "building_name": "未来学习大楼",
+      "floor": 1,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-770e785a0c99",
+      "name": "未来学习大楼-201",
+      "campus_id": "xitucheng",
+      "campus_name": "西土城路校区",
+      "location_id": "way/399008789",
+      "building_name": "未来学习大楼",
+      "floor": 2,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-757218c3e18f",
+      "name": "未来学习大楼-202-203",
+      "campus_id": "xitucheng",
+      "campus_name": "西土城路校区",
+      "location_id": "way/399008789",
+      "building_name": "未来学习大楼",
+      "floor": 2,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-52be24a6caa8",
+      "name": "未来学习大楼-205",
+      "campus_id": "xitucheng",
+      "campus_name": "西土城路校区",
+      "location_id": "way/399008789",
+      "building_name": "未来学习大楼",
+      "floor": 2,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-3b9464189a92",
+      "name": "未来学习大楼-209-211",
+      "campus_id": "xitucheng",
+      "campus_name": "西土城路校区",
+      "location_id": "way/399008789",
+      "building_name": "未来学习大楼",
+      "floor": 2,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-440842e51650",
+      "name": "未来学习大楼-215",
+      "campus_id": "xitucheng",
+      "campus_name": "西土城路校区",
+      "location_id": "way/399008789",
+      "building_name": "未来学习大楼",
+      "floor": 2,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-ac46be846f71",
+      "name": "未来学习大楼-217-218",
+      "campus_id": "xitucheng",
+      "campus_name": "西土城路校区",
+      "location_id": "way/399008789",
+      "building_name": "未来学习大楼",
+      "floor": 2,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-94587a0cd2df",
+      "name": "未来学习大楼-219",
+      "campus_id": "xitucheng",
+      "campus_name": "西土城路校区",
+      "location_id": "way/399008789",
+      "building_name": "未来学习大楼",
+      "floor": 2,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-cda08ff30f6b",
+      "name": "未来学习大楼-301",
+      "campus_id": "xitucheng",
+      "campus_name": "西土城路校区",
+      "location_id": "way/399008789",
+      "building_name": "未来学习大楼",
+      "floor": 3,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-225cca7b1aec",
+      "name": "未来学习大楼-302-303",
+      "campus_id": "xitucheng",
+      "campus_name": "西土城路校区",
+      "location_id": "way/399008789",
+      "building_name": "未来学习大楼",
+      "floor": 3,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-27fb3e981559",
+      "name": "未来学习大楼-305",
+      "campus_id": "xitucheng",
+      "campus_name": "西土城路校区",
+      "location_id": "way/399008789",
+      "building_name": "未来学习大楼",
+      "floor": 3,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-9490b385b108",
+      "name": "未来学习大楼-309-311",
+      "campus_id": "xitucheng",
+      "campus_name": "西土城路校区",
+      "location_id": "way/399008789",
+      "building_name": "未来学习大楼",
+      "floor": 3,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-8e452ceb7db6",
+      "name": "未来学习大楼-315",
+      "campus_id": "xitucheng",
+      "campus_name": "西土城路校区",
+      "location_id": "way/399008789",
+      "building_name": "未来学习大楼",
+      "floor": 3,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-b8fa5a5c6a21",
+      "name": "未来学习大楼-317-318",
+      "campus_id": "xitucheng",
+      "campus_name": "西土城路校区",
+      "location_id": "way/399008789",
+      "building_name": "未来学习大楼",
+      "floor": 3,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-dd90ae2827bc",
+      "name": "未来学习大楼-319",
+      "campus_id": "xitucheng",
+      "campus_name": "西土城路校区",
+      "location_id": "way/399008789",
+      "building_name": "未来学习大楼",
+      "floor": 3,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-727000e2c74f",
+      "name": "未来学习大楼-321-322",
+      "campus_id": "xitucheng",
+      "campus_name": "西土城路校区",
+      "location_id": "way/399008789",
+      "building_name": "未来学习大楼",
+      "floor": 3,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-251dfe86b000",
+      "name": "未来学习大楼-401",
+      "campus_id": "xitucheng",
+      "campus_name": "西土城路校区",
+      "location_id": "way/399008789",
+      "building_name": "未来学习大楼",
+      "floor": 4,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-f22295f63dd6",
+      "name": "未来学习大楼-402-403",
+      "campus_id": "xitucheng",
+      "campus_name": "西土城路校区",
+      "location_id": "way/399008789",
+      "building_name": "未来学习大楼",
+      "floor": 4,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-febe71f88b3b",
+      "name": "未来学习大楼-405",
+      "campus_id": "xitucheng",
+      "campus_name": "西土城路校区",
+      "location_id": "way/399008789",
+      "building_name": "未来学习大楼",
+      "floor": 4,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-cc7534bbc923",
+      "name": "未来学习大楼-409-411",
+      "campus_id": "xitucheng",
+      "campus_name": "西土城路校区",
+      "location_id": "way/399008789",
+      "building_name": "未来学习大楼",
+      "floor": 4,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-cf278acd6a13",
+      "name": "未来学习大楼-415",
+      "campus_id": "xitucheng",
+      "campus_name": "西土城路校区",
+      "location_id": "way/399008789",
+      "building_name": "未来学习大楼",
+      "floor": 4,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-1fdc9e5e53c8",
+      "name": "未来学习大楼-509",
+      "campus_id": "xitucheng",
+      "campus_name": "西土城路校区",
+      "location_id": "way/399008789",
+      "building_name": "未来学习大楼",
+      "floor": 5,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-7e3f54955c77",
+      "name": "未来学习大楼-601",
+      "campus_id": "xitucheng",
+      "campus_name": "西土城路校区",
+      "location_id": "way/399008789",
+      "building_name": "未来学习大楼",
+      "floor": 6,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-a116ebb82879",
+      "name": "未来学习大楼-609",
+      "campus_id": "xitucheng",
+      "campus_name": "西土城路校区",
+      "location_id": "way/399008789",
+      "building_name": "未来学习大楼",
+      "floor": 6,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-b69e24bae67f",
+      "name": "未来学习大楼-619",
+      "campus_id": "xitucheng",
+      "campus_name": "西土城路校区",
+      "location_id": "way/399008789",
+      "building_name": "未来学习大楼",
+      "floor": 6,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-21e447c8bbeb",
+      "name": "未来学习大楼-701",
+      "campus_id": "xitucheng",
+      "campus_name": "西土城路校区",
+      "location_id": "way/399008789",
+      "building_name": "未来学习大楼",
+      "floor": 7,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-d99dda4f7f99",
+      "name": "未来学习大楼-717/718",
+      "campus_id": "xitucheng",
+      "campus_name": "西土城路校区",
+      "location_id": "way/399008789",
+      "building_name": "未来学习大楼",
+      "floor": 7,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-4ca9bd44a831",
+      "name": "未来学习大楼-719/720",
+      "campus_id": "xitucheng",
+      "campus_name": "西土城路校区",
+      "location_id": "way/399008789",
+      "building_name": "未来学习大楼",
+      "floor": 7,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-bc335296a6a3",
+      "name": "未来学习大楼-801",
+      "campus_id": "xitucheng",
+      "campus_name": "西土城路校区",
+      "location_id": "way/399008789",
+      "building_name": "未来学习大楼",
+      "floor": 8,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-6c0c94e6fc4a",
+      "name": "未来学习大楼-809",
+      "campus_id": "xitucheng",
+      "campus_name": "西土城路校区",
+      "location_id": "way/399008789",
+      "building_name": "未来学习大楼",
+      "floor": 8,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-f73e945908f8",
+      "name": "未来学习大楼-813",
+      "campus_id": "xitucheng",
+      "campus_name": "西土城路校区",
+      "location_id": "way/399008789",
+      "building_name": "未来学习大楼",
+      "floor": 8,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-bf4ef2beac7c",
+      "name": "未来学习大楼-817",
+      "campus_id": "xitucheng",
+      "campus_name": "西土城路校区",
+      "location_id": "way/399008789",
+      "building_name": "未来学习大楼",
+      "floor": 8,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-e95552a28511",
+      "name": "未来学习大楼-819",
+      "campus_id": "xitucheng",
+      "campus_name": "西土城路校区",
+      "location_id": "way/399008789",
+      "building_name": "未来学习大楼",
+      "floor": 8,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-3892a4063df6",
+      "name": "未来学习大楼-915",
+      "campus_id": "xitucheng",
+      "campus_name": "西土城路校区",
+      "location_id": "way/399008789",
+      "building_name": "未来学习大楼",
+      "floor": 9,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-220668cd6926",
+      "name": "未来学习大楼-918",
+      "campus_id": "xitucheng",
+      "campus_name": "西土城路校区",
+      "location_id": "way/399008789",
+      "building_name": "未来学习大楼",
+      "floor": 9,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-0414bb46ca20",
+      "name": "理学楼330",
+      "campus_id": "shahe",
+      "campus_name": "沙河校区",
+      "location_id": "way/1101746101",
+      "building_name": "理学院楼",
+      "floor": 3,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-9e5e5db7a2b5",
+      "name": "经管楼227",
+      "campus_id": "xitucheng",
+      "campus_name": "西土城路校区",
+      "location_id": "way/399015107",
+      "building_name": "经管楼",
+      "floor": 2,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-2318a01c487f",
+      "name": "网安楼102",
+      "campus_id": "shahe",
+      "campus_name": "沙河校区",
+      "location_id": "user-map/shahe/network-security-school",
+      "building_name": "网络空间安全学院楼",
+      "floor": 1,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-e2c984c8d05d",
+      "name": "网安楼104",
+      "campus_id": "shahe",
+      "campus_name": "沙河校区",
+      "location_id": "user-map/shahe/network-security-school",
+      "building_name": "网络空间安全学院楼",
+      "floor": 1,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-eb0c34963463",
+      "name": "网安楼107",
+      "campus_id": "shahe",
+      "campus_name": "沙河校区",
+      "location_id": "user-map/shahe/network-security-school",
+      "building_name": "网络空间安全学院楼",
+      "floor": 1,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-1697cba5b1db",
+      "name": "网安楼109",
+      "campus_id": "shahe",
+      "campus_name": "沙河校区",
+      "location_id": "user-map/shahe/network-security-school",
+      "building_name": "网络空间安全学院楼",
+      "floor": 1,
+      "mapping_status": "mapped"
+    },
+    {
+      "id": "room-9d59a29025df",
+      "name": "网络教室117",
+      "campus_id": null,
+      "campus_name": "校区待确认",
+      "location_id": null,
+      "building_name": "网络教室楼栋（待地图确认）",
+      "floor": 1,
+      "mapping_status": "unmapped"
+    },
+    {
+      "id": "room-0057cfee0413",
+      "name": "网络教室118",
+      "campus_id": null,
+      "campus_name": "校区待确认",
+      "location_id": null,
+      "building_name": "网络教室楼栋（待地图确认）",
+      "floor": 1,
+      "mapping_status": "unmapped"
+    }
+  ]
+}

@@ -17,7 +17,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from app.core.exceptions import StartupCheckError
-from app.core.paths import iter_model_weight_files
+from app.core.paths import DEFAULT_WORKSPACE_CLIP_WEIGHTS, iter_model_weight_files
 
 if TYPE_CHECKING:  # pragma: no cover - 仅用于类型检查
     from app.core.config import AppConfig
@@ -173,6 +173,12 @@ class StartupChecker:
         available = bool(iter_model_weight_files(model_dir))
         if available:
             return CheckResult("本地模型权重", STATUS_OK, str(model_dir))
+        if DEFAULT_WORKSPACE_CLIP_WEIGHTS.is_file():
+            return CheckResult(
+                "本地模型权重",
+                STATUS_OK,
+                f"使用工作区权重：{DEFAULT_WORKSPACE_CLIP_WEIGHTS}",
+            )
         detail = f"未找到模型权重：{model_dir}（系统将以降级模式运行）"
         return CheckResult(
             "本地模型权重",

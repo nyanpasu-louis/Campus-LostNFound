@@ -10,16 +10,25 @@ from collections.abc import Sequence
 from datetime import datetime
 from typing import TYPE_CHECKING
 
+from app.models.found_item import FoundItem, FoundItemStatus
+
 if TYPE_CHECKING:  # pragma: no cover - 仅用于类型检查
     from app.core.config import MatchingConfig
-    from app.models.found_item import FoundItem
 
 
 class CandidateFilter:
-    """按类别、时间窗口与数量限制筛选候选招领记录。"""
+    """按状态、时间窗口和类别优先级筛选候选招领记录。"""
 
     def __init__(self, config: MatchingConfig) -> None:
         self._config = config
+
+    @property
+    def candidate_limit(self) -> int:
+        return self._config.candidate_limit
+
+    @property
+    def time_window_hours(self) -> float:
+        return self._config.time_window_hours
 
     def filter(
         self,
@@ -28,16 +37,49 @@ class CandidateFilter:
         location: str | None,
         lost_at: datetime | None,
         candidates: Sequence[FoundItem],
+        limit: int | None = None,
     ) -> list[FoundItem]:
-        """筛选候选记录。
+        """先排除非开放/时间窗外记录，再将类别相同者优先送去精排。
 
-        TODO(成员2)：
-        1. 优先保留类别相同的候选；
-        2. 按 ``time_window_hours`` 排除时间跨度过大的记录；
-        3. 地点信息只作为排序依据，不应硬性排除（地点描述往往不精确）；
-        4. 限制最多 ``candidate_limit`` 条，且保持稳定顺序。
+        地点不在这里硬过滤：地点描述可能不完整，留给分层地点评分。
+        缺少任一侧时间时保留候选，并在最终评分时跳过时间分。
         """
-        raise NotImplementedError("TODO(成员2)：实现候选筛选")
+        effective_limit = self._config.candidate_limit if limit is None else limit
+        if effective_limit < 1:
+            raise ValueError("limit 必须大于 0")
+
+        eligible: list[tuple[int, FoundItem]] = []
+        for index, candidate in enumerate(candidates):
+            if candidate.status is not FoundItemStatus.AVAILABLE:
+                continue
+            if not self.is_within_time_window(
+                lost_at=lost_at,
+                found_at=candidate.found_at,
+            ):
+                continue
+            eligible.append((index, candidate))
+
+        def sort_key(entry: tuple[int, FoundItem]) -> tuple[int, float, int, int]:
+            index, candidate = entry
+            same_category = bool(
+                category
+                and candidate.category
+                and category.strip().casefold() == candidate.category.strip().casefold()
+            )
+            time_delta = (
+                abs((lost_at - candidate.found_at).total_seconds())
+                if lost_at is not None and candidate.found_at is not None
+                else float("inf")
+            )
+            return (
+                0 if same_category else 1,
+                time_delta,
+                candidate.id if candidate.id is not None else index,
+                index,
+            )
+
+        eligible.sort(key=sort_key)
+        return [candidate for _, candidate in eligible[:effective_limit]]
 
     def is_within_time_window(
         self,
@@ -45,8 +87,11 @@ class CandidateFilter:
         lost_at: datetime | None,
         found_at: datetime | None,
     ) -> bool:
-        """判断两条记录是否处于配置的时间窗口内。TODO(成员2)。"""
-        raise NotImplementedError("TODO(成员2)：实现时间窗口判断")
+        """判断两条记录是否处于双向时间窗内；缺少时间时不做过滤。"""
+        if lost_at is None or found_at is None:
+            return True
+        delta_hours = abs((lost_at - found_at).total_seconds()) / 3600.0
+        return delta_hours <= self._config.time_window_hours
 
 
 __all__ = ["CandidateFilter"]

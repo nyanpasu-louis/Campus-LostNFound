@@ -6,7 +6,7 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -19,12 +19,13 @@ if TYPE_CHECKING:  # pragma: no cover - 仅用于类型检查
 
 @dataclass(frozen=True, slots=True)
 class ProcessedImage:
-    """预处理后的图片元信息。"""
+    """方向校正并转成 RGB 的图片及来源元信息。"""
 
     source_path: Path
     width: int
     height: int
     mode: str
+    image: PILImage = field(repr=False, compare=False)
 
 
 class ImageProcessor:
@@ -58,12 +59,39 @@ class ImageProcessor:
         return path.resolve()
 
     def load(self, source: str | Path) -> ProcessedImage:
-        """加载图片并读取元信息。
+        """加载图片，纠正 EXIF 方向并统一为 RGB。"""
+        path = self.validate(source)
+        try:
+            from PIL import Image, ImageOps
+        except ImportError as exc:  # pragma: no cover - 依赖安装状态
+            raise FeatureExtractionError("未安装 Pillow，无法处理图片") from exc
 
-        TODO(成员1)：使用 Pillow 延迟导入，处理损坏文件、EXIF 方向与透明通道。
-        """
-        self.validate(source)
-        raise NotImplementedError("TODO(成员1)：实现图片加载与元信息读取")
+        try:
+            with Image.open(path) as source_image:
+                source_image.load()
+                oriented = ImageOps.exif_transpose(source_image)
+                has_alpha = "A" in oriented.getbands() or (
+                    oriented.mode == "P" and "transparency" in oriented.info
+                )
+                if has_alpha:
+                    rgba = oriented.convert("RGBA")
+                    background = Image.new("RGBA", rgba.size, "white")
+                    background.alpha_composite(rgba)
+                    rgb_image = background.convert("RGB")
+                else:
+                    rgb_image = oriented.convert("RGB")
+                rgb_image.load()
+        except (Image.DecompressionBombError, OSError, ValueError) as exc:
+            raise FeatureExtractionError(f"图片损坏或无法解码：{path}") from exc
+
+        width, height = rgb_image.size
+        return ProcessedImage(
+            source_path=path,
+            width=width,
+            height=height,
+            mode=rgb_image.mode,
+            image=rgb_image,
+        )
 
     def prepare_for_model(
         self,
@@ -71,11 +99,24 @@ class ImageProcessor:
         *,
         image_size: tuple[int, int] = (224, 224),
     ) -> PILImage:
-        """转换为模型输入尺寸的图片对象。
+        """把图片缩放到 RN50 输入分辨率；张量归一化交给官方 transform。"""
+        try:
+            from PIL import Image
+        except ImportError as exc:  # pragma: no cover - 依赖安装状态
+            raise FeatureExtractionError("未安装 Pillow，无法处理图片") from exc
 
-        TODO(成员1)：保持与所选 Chinese-CLIP 版本的预处理参数一致。
-        """
-        raise NotImplementedError("TODO(成员1)：实现模型输入预处理")
+        if len(image_size) != 2 or any(size < 1 for size in image_size):
+            raise ValueError("image_size 必须是两个正整数")
+        try:
+            source_image = image.image.copy()
+            if source_image.size != image_size:
+                source_image = source_image.resize(
+                    image_size,
+                    resample=Image.Resampling.BICUBIC,
+                )
+            return source_image.convert("RGB")
+        except (OSError, ValueError) as exc:
+            raise FeatureExtractionError(f"图片预处理失败：{image.source_path}") from exc
 
 
 __all__ = ["ImageProcessor", "ProcessedImage"]

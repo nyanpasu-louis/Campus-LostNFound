@@ -35,6 +35,11 @@ data/logs/*
 !data/logs/.gitkeep
 data/exports/*
 !data/exports/.gitkeep
+data/local_validation/*
+!data/local_validation/.gitkeep
 
 # 模型权重体积过大（>100MB，超出 GitHub 单文件限制），按 README 从官方渠道下载
 data/clipcn/*.pt
+
+# 仅使用本机有权使用的 Anthropic Serif 字体副本
+app/fonts/AnthropicSerif-Display-Regular-Static.otf

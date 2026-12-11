@@ -21,7 +21,10 @@ ai = [
 ]
 # 两套 UI 方案互斥，按最终选择只安装其中一组
 streamlit = ["streamlit>=1.35"]
-pyside6 = ["PySide6>=6.7"]
+pyside6 = ["PySide6>=6.8.3,<6.9"]
+training = [
+    "openpyxl>=3.1",
+]
 dev = [
     "pytest>=8.0",
     "pytest-cov>=5.0",
