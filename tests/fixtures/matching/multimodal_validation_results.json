@@ -1,0 +1,432 @@
+{
+  "run_started_at": "2026-11-26T16:57:20+00:00",
+  "model_name": "RN50",
+  "device": "cpu",
+  "embedding_dimension": 1024,
+  "weights_file": "clip_cn_rn50.pt",
+  "weights_sha256": "b196ee3ee528b70be1158ab1aafb1d2f1c801ad2d9ffb3bae31b0d305f82fc88",
+  "total_seconds": 9.395022800003062,
+  "candidate_count": 4,
+  "all_scenarios_top1_correct": true,
+  "cases": [
+    {
+      "scenario": "失主只上传图片",
+      "owner_text": "",
+      "owner_images": [
+        "lost_thermos_crop.jpg"
+      ],
+      "available_modalities": [
+        "image_to_image",
+        "image_to_text"
+      ],
+      "expected_rank": 1,
+      "top1_correct": true,
+      "top_candidates": [
+        {
+          "rank": 1,
+          "found_item_id": 101,
+          "title": "银色保温瓶",
+          "final_score": 0.937581258748855,
+          "modality_scores": {
+            "image_to_image": 0.9471119518253386,
+            "image_to_text": 0.6021803195949054
+          },
+          "model_similarity": 0.774646135710122,
+          "normalized_similarity": 0.887323067855061,
+          "category_score": 1.0,
+          "time_score": 0.9970238095238095,
+          "location_score": 1.0,
+          "weights": {
+            "normalized_similarity": 0.55,
+            "category_score": 0.15,
+            "time_score": 0.15,
+            "location_score": 0.15
+          },
+          "explanation": [
+            "Chinese-CLIP 可用模态：图→图余弦 0.947，图→文余弦 0.602。",
+            "模态原始余弦均值 0.775，映射分 0.887（不是概率）。",
+            "类别一致：保温瓶，类别分 1.00。",
+            "丢失与拾得时间相差 0.5 小时，时间接近分 0.997。",
+            "地点：同一教室/房间，归一化后都是 北校区/信息工程楼/2层/201室。地点分 1.00。",
+            "最终排序分 = (0.55×0.887 + 0.15×1.000 + 0.15×0.997 + 0.15×1.000) / 1.00 = 0.938。"
+          ],
+          "is_expected": true
+        },
+        {
+          "rank": 2,
+          "found_item_id": 102,
+          "title": "相似保温瓶（错时错地）",
+          "final_score": 0.689456258748855,
+          "modality_scores": {
+            "image_to_image": 0.9471119518253386,
+            "image_to_text": 0.6021803195949054
+          },
+          "model_similarity": 0.774646135710122,
+          "normalized_similarity": 0.887323067855061,
+          "category_score": 1.0,
+          "time_score": 0.1428571428571429,
+          "location_score": 0.2,
+          "weights": {
+            "normalized_similarity": 0.55,
+            "category_score": 0.15,
+            "time_score": 0.15,
+            "location_score": 0.15
+          },
+          "explanation": [
+            "Chinese-CLIP 可用模态：图→图余弦 0.947，图→文余弦 0.602。",
+            "模态原始余弦均值 0.775，映射分 0.887（不是概率）。",
+            "类别一致：保温瓶，类别分 1.00。",
+            "丢失与拾得时间相差 144.0 小时，时间接近分 0.143。",
+            "地点：同校区，不同楼宇，楼宇不同：信息工程楼 与 体育馆；北校区内按校区级匹配。地点分 0.20。",
+            "最终排序分 = (0.55×0.887 + 0.15×1.000 + 0.15×0.143 + 0.15×0.200) / 1.00 = 0.689。"
+          ],
+          "is_expected": false
+        },
+        {
+          "rank": 3,
+          "found_item_id": 103,
+          "title": "黑色雨伞",
+          "final_score": 0.68506454613585,
+          "modality_scores": {
+            "image_to_image": 0.7447322723556401,
+            "image_to_text": 0.4418843402340916
+          },
+          "model_similarity": 0.5933083062948659,
+          "normalized_similarity": 0.7966541531474329,
+          "category_score": 0.0,
+          "time_score": 0.996031746031746,
+          "location_score": 0.65,
+          "weights": {
+            "normalized_similarity": 0.55,
+            "category_score": 0.15,
+            "time_score": 0.15,
+            "location_score": 0.15
+          },
+          "explanation": [
+            "Chinese-CLIP 可用模态：图→图余弦 0.745，图→文余弦 0.442。",
+            "模态原始余弦均值 0.593，映射分 0.797（不是概率）。",
+            "类别不同：查询为“保温瓶”，候选为“雨伞”，类别分 0.00。",
+            "丢失与拾得时间相差 0.7 小时，时间接近分 0.996。",
+            "地点：同层不同教室/房间，同为信息工程楼2层，但房间号 201 与 203 不同。地点分 0.65。",
+            "最终排序分 = (0.55×0.797 + 0.15×0.000 + 0.15×0.996 + 0.15×0.650) / 1.00 = 0.685。"
+          ],
+          "is_expected": false
+        },
+        {
+          "rank": 4,
+          "found_item_id": 104,
+          "title": "练习本",
+          "final_score": 0.601268048054836,
+          "modality_scores": {
+            "image_to_image": 0.6635477131385203,
+            "image_to_text": 0.4056311644897238
+          },
+          "model_similarity": 0.5345894388141221,
+          "normalized_similarity": 0.7672947194070611,
+          "category_score": 0.0,
+          "time_score": 0.9950396825396826,
+          "location_score": 0.2,
+          "weights": {
+            "normalized_similarity": 0.55,
+            "category_score": 0.15,
+            "time_score": 0.15,
+            "location_score": 0.15
+          },
+          "explanation": [
+            "Chinese-CLIP 可用模态：图→图余弦 0.664，图→文余弦 0.406。",
+            "模态原始余弦均值 0.535，映射分 0.767（不是概率）。",
+            "类别不同：查询为“保温瓶”，候选为“练习本”，类别分 0.00。",
+            "丢失与拾得时间相差 0.8 小时，时间接近分 0.995。",
+            "地点：同校区，不同楼宇，楼宇不同：信息工程楼 与 图书馆；北校区内按校区级匹配。地点分 0.20。",
+            "最终排序分 = (0.55×0.767 + 0.15×0.000 + 0.15×0.995 + 0.15×0.200) / 1.00 = 0.601。"
+          ],
+          "is_expected": false
+        }
+      ],
+      "warnings": [],
+      "model_available": true
+    },
+    {
+      "scenario": "失主上传图片和文字",
+      "owner_text": "银色保温壶，黑色瓶盖，旁边配有一个小杯",
+      "owner_images": [
+        "lost_thermos_crop.jpg"
+      ],
+      "available_modalities": [
+        "image_to_image",
+        "image_to_text",
+        "text_to_image",
+        "text_to_text"
+      ],
+      "expected_rank": 1,
+      "top1_correct": true,
+      "top_candidates": [
+        {
+          "rank": 1,
+          "found_item_id": 101,
+          "title": "银色保温瓶",
+          "final_score": 0.9378597368347933,
+          "modality_scores": {
+            "image_to_image": 0.9471119518253386,
+            "image_to_text": 0.6021803278305288,
+            "text_to_image": 0.594357346470644,
+            "text_to_text": 0.9589855070548966
+          },
+          "model_similarity": 0.775658783295352,
+          "normalized_similarity": 0.887829391647676,
+          "category_score": 1.0,
+          "time_score": 0.9970238095238095,
+          "location_score": 1.0,
+          "weights": {
+            "normalized_similarity": 0.55,
+            "category_score": 0.15,
+            "time_score": 0.15,
+            "location_score": 0.15
+          },
+          "explanation": [
+            "Chinese-CLIP 可用模态：图→图余弦 0.947，图→文余弦 0.602，文→图余弦 0.594，文→文余弦 0.959。",
+            "模态原始余弦均值 0.776，映射分 0.888（不是概率）。",
+            "类别一致：保温瓶，类别分 1.00。",
+            "丢失与拾得时间相差 0.5 小时，时间接近分 0.997。",
+            "地点：同一教室/房间，归一化后都是 北校区/信息工程楼/2层/201室。地点分 1.00。",
+            "最终排序分 = (0.55×0.888 + 0.15×1.000 + 0.15×0.997 + 0.15×1.000) / 1.00 = 0.938。"
+          ],
+          "is_expected": true
+        },
+        {
+          "rank": 2,
+          "found_item_id": 102,
+          "title": "相似保温瓶（错时错地）",
+          "final_score": 0.6897347368347932,
+          "modality_scores": {
+            "image_to_image": 0.9471119518253386,
+            "image_to_text": 0.6021803278305288,
+            "text_to_image": 0.594357346470644,
+            "text_to_text": 0.9589855070548966
+          },
+          "model_similarity": 0.775658783295352,
+          "normalized_similarity": 0.887829391647676,
+          "category_score": 1.0,
+          "time_score": 0.1428571428571429,
+          "location_score": 0.2,
+          "weights": {
+            "normalized_similarity": 0.55,
+            "category_score": 0.15,
+            "time_score": 0.15,
+            "location_score": 0.15
+          },
+          "explanation": [
+            "Chinese-CLIP 可用模态：图→图余弦 0.947，图→文余弦 0.602，文→图余弦 0.594，文→文余弦 0.959。",
+            "模态原始余弦均值 0.776，映射分 0.888（不是概率）。",
+            "类别一致：保温瓶，类别分 1.00。",
+            "丢失与拾得时间相差 144.0 小时，时间接近分 0.143。",
+            "地点：同校区，不同楼宇，楼宇不同：信息工程楼 与 体育馆；北校区内按校区级匹配。地点分 0.20。",
+            "最终排序分 = (0.55×0.888 + 0.15×1.000 + 0.15×0.143 + 0.15×0.200) / 1.00 = 0.690。"
+          ],
+          "is_expected": false
+        },
+        {
+          "rank": 3,
+          "found_item_id": 103,
+          "title": "黑色雨伞",
+          "final_score": 0.6763863743438943,
+          "modality_scores": {
+            "image_to_image": 0.7447322723556401,
+            "image_to_text": 0.44188438211063885,
+            "text_to_image": 0.479881664186434,
+            "text_to_text": 0.5805069531892114
+          },
+          "model_similarity": 0.5617513179604811,
+          "normalized_similarity": 0.7808756589802406,
+          "category_score": 0.0,
+          "time_score": 0.996031746031746,
+          "location_score": 0.65,
+          "weights": {
+            "normalized_similarity": 0.55,
+            "category_score": 0.15,
+            "time_score": 0.15,
+            "location_score": 0.15
+          },
+          "explanation": [
+            "Chinese-CLIP 可用模态：图→图余弦 0.745，图→文余弦 0.442，文→图余弦 0.480，文→文余弦 0.581。",
+            "模态原始余弦均值 0.562，映射分 0.781（不是概率）。",
+            "类别不同：查询为“保温瓶”，候选为“雨伞”，类别分 0.00。",
+            "丢失与拾得时间相差 0.7 小时，时间接近分 0.996。",
+            "地点：同层不同教室/房间，同为信息工程楼2层，但房间号 201 与 203 不同。地点分 0.65。",
+            "最终排序分 = (0.55×0.781 + 0.15×0.000 + 0.15×0.996 + 0.15×0.650) / 1.00 = 0.676。"
+          ],
+          "is_expected": false
+        },
+        {
+          "rank": 4,
+          "found_item_id": 104,
+          "title": "练习本",
+          "final_score": 0.5796098328789079,
+          "modality_scores": {
+            "image_to_image": 0.6635477131385203,
+            "image_to_text": 0.40563112844652566,
+            "text_to_image": 0.4219891742549712,
+            "text_to_text": 0.33216115503933535
+          },
+          "model_similarity": 0.45583229271983816,
+          "normalized_similarity": 0.7279161463599191,
+          "category_score": 0.0,
+          "time_score": 0.9950396825396826,
+          "location_score": 0.2,
+          "weights": {
+            "normalized_similarity": 0.55,
+            "category_score": 0.15,
+            "time_score": 0.15,
+            "location_score": 0.15
+          },
+          "explanation": [
+            "Chinese-CLIP 可用模态：图→图余弦 0.664，图→文余弦 0.406，文→图余弦 0.422，文→文余弦 0.332。",
+            "模态原始余弦均值 0.456，映射分 0.728（不是概率）。",
+            "类别不同：查询为“保温瓶”，候选为“练习本”，类别分 0.00。",
+            "丢失与拾得时间相差 0.8 小时，时间接近分 0.995。",
+            "地点：同校区，不同楼宇，楼宇不同：信息工程楼 与 图书馆；北校区内按校区级匹配。地点分 0.20。",
+            "最终排序分 = (0.55×0.728 + 0.15×0.000 + 0.15×0.995 + 0.15×0.200) / 1.00 = 0.580。"
+          ],
+          "is_expected": false
+        }
+      ],
+      "warnings": [],
+      "model_available": true
+    },
+    {
+      "scenario": "失主只填写文字",
+      "owner_text": "银色保温壶，黑色瓶盖，旁边配有一个小杯",
+      "owner_images": [],
+      "available_modalities": [
+        "text_to_image",
+        "text_to_text"
+      ],
+      "expected_rank": 1,
+      "top1_correct": true,
+      "top_candidates": [
+        {
+          "rank": 1,
+          "found_item_id": 101,
+          "title": "银色保温瓶",
+          "final_score": 0.9381382137883333,
+          "modality_scores": {
+            "text_to_image": 0.594357346470644,
+            "text_to_text": 0.9589855070548966
+          },
+          "model_similarity": 0.7766714267627703,
+          "normalized_similarity": 0.8883357133813852,
+          "category_score": 1.0,
+          "time_score": 0.9970238095238095,
+          "location_score": 1.0,
+          "weights": {
+            "normalized_similarity": 0.55,
+            "category_score": 0.15,
+            "time_score": 0.15,
+            "location_score": 0.15
+          },
+          "explanation": [
+            "Chinese-CLIP 可用模态：文→图余弦 0.594，文→文余弦 0.959。",
+            "模态原始余弦均值 0.777，映射分 0.888（不是概率）。",
+            "类别一致：保温瓶，类别分 1.00。",
+            "丢失与拾得时间相差 0.5 小时，时间接近分 0.997。",
+            "地点：同一教室/房间，归一化后都是 北校区/信息工程楼/2层/201室。地点分 1.00。",
+            "最终排序分 = (0.55×0.888 + 0.15×1.000 + 0.15×0.997 + 0.15×1.000) / 1.00 = 0.938。"
+          ],
+          "is_expected": true
+        },
+        {
+          "rank": 2,
+          "found_item_id": 102,
+          "title": "相似保温瓶（错时错地）",
+          "final_score": 0.6900132137883334,
+          "modality_scores": {
+            "text_to_image": 0.594357346470644,
+            "text_to_text": 0.9589855070548966
+          },
+          "model_similarity": 0.7766714267627703,
+          "normalized_similarity": 0.8883357133813852,
+          "category_score": 1.0,
+          "time_score": 0.1428571428571429,
+          "location_score": 0.2,
+          "weights": {
+            "normalized_similarity": 0.55,
+            "category_score": 0.15,
+            "time_score": 0.15,
+            "location_score": 0.15
+          },
+          "explanation": [
+            "Chinese-CLIP 可用模态：文→图余弦 0.594，文→文余弦 0.959。",
+            "模态原始余弦均值 0.777，映射分 0.888（不是概率）。",
+            "类别一致：保温瓶，类别分 1.00。",
+            "丢失与拾得时间相差 144.0 小时，时间接近分 0.143。",
+            "地点：同校区，不同楼宇，楼宇不同：信息工程楼 与 体育馆；北校区内按校区级匹配。地点分 0.20。",
+            "最终排序分 = (0.55×0.888 + 0.15×1.000 + 0.15×0.143 + 0.15×0.200) / 1.00 = 0.690。"
+          ],
+          "is_expected": false
+        },
+        {
+          "rank": 3,
+          "found_item_id": 103,
+          "title": "黑色雨伞",
+          "final_score": 0.6677081967939131,
+          "modality_scores": {
+            "text_to_image": 0.479881664186434,
+            "text_to_text": 0.5805069531892114
+          },
+          "model_similarity": 0.5301943086878227,
+          "normalized_similarity": 0.7650971543439113,
+          "category_score": 0.0,
+          "time_score": 0.996031746031746,
+          "location_score": 0.65,
+          "weights": {
+            "normalized_similarity": 0.55,
+            "category_score": 0.15,
+            "time_score": 0.15,
+            "location_score": 0.15
+          },
+          "explanation": [
+            "Chinese-CLIP 可用模态：文→图余弦 0.480，文→文余弦 0.581。",
+            "模态原始余弦均值 0.530，映射分 0.765（不是概率）。",
+            "类别不同：查询为“保温瓶”，候选为“雨伞”，类别分 0.00。",
+            "丢失与拾得时间相差 0.7 小时，时间接近分 0.996。",
+            "地点：同层不同教室/房间，同为信息工程楼2层，但房间号 201 与 203 不同。地点分 0.65。",
+            "最终排序分 = (0.55×0.765 + 0.15×0.000 + 0.15×0.996 + 0.15×0.650) / 1.00 = 0.668。"
+          ],
+          "is_expected": false
+        },
+        {
+          "rank": 4,
+          "found_item_id": 104,
+          "title": "练习本",
+          "final_score": 0.5579516226589196,
+          "modality_scores": {
+            "text_to_image": 0.4219891742549712,
+            "text_to_text": 0.33216115503933535
+          },
+          "model_similarity": 0.3770751646471533,
+          "normalized_similarity": 0.6885375823235766,
+          "category_score": 0.0,
+          "time_score": 0.9950396825396826,
+          "location_score": 0.2,
+          "weights": {
+            "normalized_similarity": 0.55,
+            "category_score": 0.15,
+            "time_score": 0.15,
+            "location_score": 0.15
+          },
+          "explanation": [
+            "Chinese-CLIP 可用模态：文→图余弦 0.422，文→文余弦 0.332。",
+            "模态原始余弦均值 0.377，映射分 0.689（不是概率）。",
+            "类别不同：查询为“保温瓶”，候选为“练习本”，类别分 0.00。",
+            "丢失与拾得时间相差 0.8 小时，时间接近分 0.995。",
+            "地点：同校区，不同楼宇，楼宇不同：信息工程楼 与 图书馆；北校区内按校区级匹配。地点分 0.20。",
+            "最终排序分 = (0.55×0.689 + 0.15×0.000 + 0.15×0.995 + 0.15×0.200) / 1.00 = 0.558。"
+          ],
+          "is_expected": false
+        }
+      ],
+      "warnings": [],
+      "model_available": true
+    }
+  ]
+}

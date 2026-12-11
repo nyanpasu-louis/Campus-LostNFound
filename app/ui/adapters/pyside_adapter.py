@@ -5,6 +5,7 @@
 
 from __future__ import annotations
 
+from app.core.exceptions import ConfigError
 from app.ui.adapters.base_adapter import BaseUIAdapter
 
 
@@ -14,14 +15,17 @@ class PySide6Adapter(BaseUIAdapter):
     framework_name = "pyside6"
 
     def run(self) -> int:
-        """启动 Qt 事件循环。
-
-        TODO(成员3)：
-        1. 创建主窗口与页面栈；
-        2. 耗时操作（特征提取、匹配）放入工作线程，避免界面卡死；
-        3. 页面只调用业务服务层。
-        """
-        raise NotImplementedError("TODO(成员3)：实现 PySide6 适配器")
+        """启动本地匹配验证桌面界面。"""
+        try:
+            from app.ui.pyside_app import run_pyside_app
+        except ModuleNotFoundError as exc:
+            if exc.name == "PySide6":
+                raise ConfigError(
+                    "当前选择了 PySide6 界面，但未安装依赖。"
+                    "请运行 python -m pip install -e '.[pyside6]'。"
+                ) from exc
+            raise
+        return run_pyside_app(self.config)
 
 
 __all__ = ["PySide6Adapter"]

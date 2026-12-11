@@ -1,0 +1,640 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>校园失物招领 · 地点选择原型</title>
+  <style>
+    :root {
+      --ink: #15243a;
+      --muted: #63738b;
+      --line: #dce5ef;
+      --panel: #ffffff;
+      --page: #f3f7fb;
+      --blue: #1f65c1;
+      --blue-soft: #eaf3ff;
+      --green: #197454;
+      --amber: #895a0a;
+      --shadow: 0 14px 38px rgba(28, 55, 88, .08);
+      font-family: "Microsoft YaHei UI", "Microsoft YaHei", system-ui, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; color: var(--ink); background: var(--page); line-height: 1.55; }
+    .page { width: min(1060px, calc(100% - 32px)); margin: 32px auto 60px; }
+    header { margin: 0 0 22px; }
+    .eyebrow { color: var(--blue); font-size: 12px; font-weight: 750; letter-spacing: .13em; text-transform: uppercase; }
+    h1 { margin: 7px 0 6px; font-size: clamp(25px, 4vw, 36px); letter-spacing: -.03em; }
+    .lede { margin: 0; color: var(--muted); max-width: 760px; }
+    .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin: 22px 0; }
+    .stat { padding: 14px 16px; border: 1px solid var(--line); border-radius: 14px; background: var(--panel); box-shadow: 0 4px 15px rgba(28,55,88,.035); }
+    .stat strong { display: block; font-size: 21px; letter-spacing: -.02em; }
+    .stat span { color: var(--muted); font-size: 12px; }
+    .card { background: var(--panel); border: 1px solid var(--line); border-radius: 18px; box-shadow: var(--shadow); padding: clamp(18px, 3vw, 28px); }
+    .section-title { display: flex; gap: 12px; align-items: center; margin: 0 0 18px; font-size: 19px; }
+    .step { display: inline-grid; place-items: center; width: 28px; height: 28px; color: var(--blue); background: var(--blue-soft); border-radius: 9px; font-size: 13px; }
+    .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 18px 20px; }
+    .field { min-width: 0; }
+    .field.full { grid-column: 1 / -1; }
+    label { display: block; margin: 0 0 7px; font-size: 13px; font-weight: 700; }
+    input, select, textarea { display: block; width: 100%; min-height: 44px; padding: 10px 12px; color: var(--ink); background: #fff; border: 1px solid #cbd7e4; border-radius: 10px; font: inherit; }
+    input:focus, select:focus, textarea:focus { outline: 3px solid rgba(31, 101, 193, .14); border-color: var(--blue); }
+    textarea { min-height: 94px; resize: vertical; }
+    .hint { display: block; margin-top: 6px; color: var(--muted); font-size: 12px; }
+    .location-tools { display: grid; grid-template-columns: 1fr; gap: 10px; }
+    .map-card { margin-bottom: 18px; }
+    .map-header { display: flex; align-items: end; justify-content: space-between; gap: 18px; margin-bottom: 12px; }
+    .map-heading { margin: 0; font-size: 19px; }
+    .map-caption { margin: 4px 0 0; color: var(--muted); font-size: 12px; }
+    .map-campus { width: min(310px, 45%); }
+    .map-campus label { margin-bottom: 5px; }
+    .map-frame { height: clamp(300px, 44vw, 520px); overflow: hidden; border: 1px solid var(--line); border-radius: 14px; background: #f6f9f7; }
+    .campus-map { display: block; width: 100%; height: 100%; }
+    .campus-boundary { fill: #edf3ed; stroke: #a5b7a9; stroke-width: 2; }
+    .map-area { fill: #e4ecd9; stroke: #d2ddca; stroke-width: 1.4; }
+    .map-road { fill: none; stroke: #fff; stroke-width: 5; stroke-linecap: round; stroke-linejoin: round; }
+    .map-building { fill: #d9e1e9; stroke: #9eacba; stroke-width: 1.5; }
+    .map-place-shape { fill: #aec9e6; stroke: #547ca3; stroke-width: 2; cursor: pointer; }
+    .map-place-point { fill: #2672bd; stroke: #fff; stroke-width: 2; cursor: pointer; }
+    .map-place-shape:hover, .map-place-point:hover { fill: #f1b34a; stroke: #925e10; }
+    .map-place-shape.selected { fill: #f1b34a; stroke: #714708; stroke-width: 3.5; }
+    .map-place-point.selected { fill: #c66c00; stroke: #5f3900; stroke-width: 3; }
+    .map-meta { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 18px; margin-top: 11px; }
+    .map-legend { display: flex; flex-wrap: wrap; gap: 14px; color: var(--muted); font-size: 12px; }
+    .legend-item { display: inline-flex; align-items: center; gap: 6px; }
+    .legend-mark { width: 13px; height: 11px; border: 1px solid #7891a8; background: #d9e1e9; border-radius: 3px; }
+    .legend-mark.place { background: #aec9e6; }
+    .legend-mark.active { background: #f1b34a; border-color: #925e10; }
+    .map-selected { color: #264766; font-size: 12px; font-weight: 700; }
+    .map-error { display: grid; min-height: 280px; place-items: center; padding: 24px; color: var(--amber); text-align: center; }
+    .floor-room { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 18px; }
+    .room-mode { display: flex; flex-wrap: wrap; gap: 8px 14px; margin: 2px 0 10px; }
+    .room-mode label { display: inline-flex; align-items: center; gap: 6px; margin: 0; font-weight: 500; }
+    .room-mode input[type="radio"] { width: 16px; min-height: 16px; margin: 0; padding: 0; accent-color: var(--blue); }
+    [hidden] { display: none !important; }
+    .status { min-height: 21px; margin-top: 6px; color: var(--muted); font-size: 12px; }
+    .status.warn { color: var(--amber); }
+    .status.good { color: var(--green); }
+    .actions { display: flex; align-items: center; gap: 12px; margin-top: 22px; }
+    button { border: 0; border-radius: 10px; padding: 11px 17px; background: var(--blue); color: #fff; font: inherit; font-weight: 700; cursor: pointer; }
+    button:hover { background: #1555a7; }
+    .action-note { color: var(--muted); font-size: 12px; }
+    .result { margin-top: 24px; padding: 18px; background: #f7fafc; border: 1px solid var(--line); border-radius: 13px; }
+    .result h3 { margin: 0 0 8px; font-size: 15px; }
+    .path { margin: 0 0 12px; color: #233b59; font-weight: 700; overflow-wrap: anywhere; }
+    pre { max-height: 300px; margin: 0; padding: 14px; overflow: auto; background: #101b2a; color: #d9e8ff; border-radius: 10px; font: 12px/1.6 ui-monospace, Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
+    .note-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 18px; }
+    .note { padding: 14px 16px; border: 1px solid var(--line); border-radius: 12px; background: #fbfdff; color: var(--muted); font-size: 12px; }
+    .note strong { display: block; margin-bottom: 4px; color: var(--ink); font-size: 13px; }
+    details { margin-top: 18px; border-top: 1px solid var(--line); padding-top: 16px; }
+    summary { color: #24476e; cursor: pointer; font-weight: 700; }
+    .catalog-campus { margin: 16px 0 0; }
+    .catalog-campus h3 { margin: 0 0 9px; font-size: 16px; }
+    .catalog-campus h4 { margin: 16px 0 5px; color: var(--muted); font-size: 12px; }
+    .catalog-list { display: flex; flex-wrap: wrap; gap: 7px; }
+    .place-chip { padding: 5px 9px; border: 1px solid var(--line); border-radius: 999px; background: #fff; font-size: 12px; }
+    .place-chip small { margin-left: 4px; color: var(--muted); }
+    .footer { margin-top: 20px; color: var(--muted); font-size: 11px; }
+    @media (max-width: 700px) {
+      .page { width: min(100% - 20px, 620px); margin-top: 18px; }
+      .stats { grid-template-columns: 1fr 1fr; }
+      .form-grid, .floor-room, .note-grid, .location-tools { grid-template-columns: 1fr; }
+      .map-header { align-items: stretch; flex-direction: column; }
+      .map-campus { width: 100%; }
+      .field.full { grid-column: auto; }
+    }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <header>
+      <div class="eyebrow">Lost &amp; Found · Local Prototype</div>
+      <h1>校园地点选择原型</h1>
+      <p class="lede">验证“校区 → 建筑/地点 → 楼层 → 房间/教室”的输入方式。时间按小时选择，物品描述保留自由文本；当前页面只在本地运行，不调用外部 API。</p>
+    </header>
+
+    <section class="stats" aria-label="目录统计">
+      <div class="stat"><strong id="campusCount">2</strong><span>校区</span></div>
+      <div class="stat"><strong id="placeCount">—</strong><span>可选建筑/地点</span></div>
+      <div class="stat"><strong id="floorCount">—</strong><span>来源记录楼层数的地点</span></div>
+      <div class="stat"><strong id="classroomCount">—</strong><span>旧项目房间标签</span></div>
+    </section>
+
+    <section class="card map-card" aria-labelledby="mapTitle">
+      <div class="map-header">
+        <div>
+          <h2 class="map-heading" id="mapTitle">校内地点示意图</h2>
+          <p class="map-caption">可点击建筑轮廓或地点标记；也可以在表单中直接选择，地图会同步高亮。</p>
+        </div>
+        <div class="map-campus">
+          <label for="campus">当前校区</label>
+          <select id="campus" aria-label="选择校区"></select>
+        </div>
+      </div>
+      <div class="map-frame" id="campusMapContainer" aria-live="polite"></div>
+      <div class="map-meta">
+        <div class="map-legend" aria-label="地图图例">
+          <span class="legend-item"><i class="legend-mark"></i>建筑轮廓</span>
+          <span class="legend-item"><i class="legend-mark place"></i>可选地点</span>
+          <span class="legend-item"><i class="legend-mark active"></i>当前选择</span>
+        </div>
+        <span class="map-selected" id="mapSelection">先选校区，再从地图或地点列表选择。</span>
+      </div>
+      <span class="hint">本地图为参考地图数据生成的二维示意，非测绘图或导航图；来源明确标注在建/待建的建筑已隐藏。</span>
+    </section>
+
+    <section class="card">
+      <h2 class="section-title"><span class="step">01</span>拾得信息</h2>
+      <div class="form-grid">
+        <div class="field">
+          <label for="foundTime">拾到时间</label>
+          <input id="foundTime" type="datetime-local" step="3600">
+          <span class="hint">北京时间，分钟固定为 00，精度到小时。</span>
+        </div>
+        <div class="field">
+          <label for="description">物品描述</label>
+          <textarea id="description" placeholder="例如：银色不锈钢保温瓶，黑色瓶盖，旁边有一个小杯"></textarea>
+          <span class="hint">自由文本。后续由本地 Chinese-CLIP 直接做文本向量；无需 API 抽取字段。</span>
+        </div>
+
+        <div class="field full">
+          <label for="location">拾得地点</label>
+          <div class="location-tools">
+            <select id="location" aria-label="选择建筑或地点"></select>
+          </div>
+          <span class="hint" id="locationHint">直接从地点列表中选择；选中后保存稳定的地点 ID 和显示名称。</span>
+        </div>
+
+        <div class="field full">
+          <div class="floor-room">
+            <div>
+              <label for="floor">楼层</label>
+              <select id="floor" disabled><option value="">先选建筑/地点</option></select>
+              <div class="status" id="floorStatus">楼层选项根据目录中明确记录的层数生成。</div>
+            </div>
+            <div>
+              <label>房间 / 教室（选填，二选一）</label>
+              <div class="room-mode" role="radiogroup" aria-label="选择已有教室或手动填写">
+                <label><input id="roomModeCatalog" type="radio" name="roomMode" value="catalog" checked>选择该楼该层已有教室</label>
+                <label><input id="roomModeManual" type="radio" name="roomMode" value="manual">手动填写</label>
+              </div>
+              <div id="roomSelectWrap">
+                <select id="roomSelect" aria-label="选择当前楼层的教室" disabled><option value="">先选建筑和楼层</option></select>
+              </div>
+              <div id="roomManualWrap" hidden>
+                <input id="roomManual" type="text" placeholder="例如：201 教室、北侧入口">
+              </div>
+              <div class="status" id="roomStatus">先选教学楼和楼层，右侧会显示该层收录的教室。</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="actions">
+        <button id="renderResult" type="button">生成结构化记录</button>
+        <span class="action-note">仅在当前页面展示，不上传、不保存到服务器。</span>
+      </div>
+
+      <div class="result" aria-live="polite">
+        <h3>当前地点路径与输入结构</h3>
+        <p class="path" id="selectedPath">请选择校区和地点</p>
+        <pre id="recordOutput">点击“生成结构化记录”后展示 JSON。</pre>
+      </div>
+
+      <div class="note-grid">
+        <div class="note"><strong>目录来源与筛选</strong><span id="sourceSummary">正在读取本地目录……</span></div>
+        <div class="note"><strong>楼层与教室的来源</strong>楼层优先依据旧目录中的房间号推断；目录没有对应房间时再参考地图层数。旧目录是静态快照，不代表当前空闲情况。</div>
+      </div>
+
+      <details>
+        <summary>外部 API（可选）</summary>
+        <p class="hint">当前原型不请求外部 API。因为时间、校区、地点都由结构化控件输入，地点 ID 可以在本地目录中归一化；只有将来想让 AI 帮忙理解自由文本别名或描述时，才需要把外部 API 作为可选辅助。</p>
+      </details>
+    </section>
+
+    <section class="card" style="margin-top:18px">
+      <h2 class="section-title"><span class="step">02</span>完整可选地点（供核对）</h2>
+      <p class="hint" id="duplicateNote">同名但不同地图 ID 的记录会加“地图点位”编号，暂时分开显示，避免把不同地点自动合并。</p>
+      <div id="fullCatalog"></div>
+    </section>
+
+    <section class="card" style="margin-top:18px">
+      <h2 class="section-title"><span class="step">03</span>旧项目收录的房间 / 教室</h2>
+      <p class="hint" id="classroomSourceNote">仅显示旧项目表格里的房间名称，不含课程或课表内容。</p>
+      <details>
+        <summary id="classroomListSummary">展开全部已收录名称</summary>
+        <div id="fullClassroomCatalog"></div>
+      </details>
+    </section>
+
+    <p class="footer" id="attribution"></p>
+  </main>
+
+  <script src="./campus_location_catalog.js"></script>
+  <script src="./campus_map_geometry.js"></script>
+  <script src="./classroom_catalog.js"></script>
+  <script>
+    (() => {
+      const data = window.CAMPUS_LOCATION_CATALOG;
+      const mapData = window.CAMPUS_MAP_GEOMETRY;
+      const classroomData = window.CAMPUS_CLASSROOM_CATALOG || {rooms: [], summary: {}, source: {}};
+      if (!data || !mapData) {
+        document.getElementById('sourceSummary').textContent = '未能读取本地地点目录或地图数据。请确认配套 JS 文件与 HTML 位于同一文件夹。';
+        document.getElementById('campusMapContainer').innerHTML = '<div class="map-error">地图文件没有加载。请确认 campus_map_geometry.js 与本页面放在同一文件夹。</div>';
+        return;
+      }
+      const byId = id => document.getElementById(id);
+      const campusSelect = byId('campus');
+      const locationSelect = byId('location');
+      const floorSelect = byId('floor');
+      const roomSelect = byId('roomSelect');
+      const roomManualInput = byId('roomManual');
+      const roomModeCatalog = byId('roomModeCatalog');
+      const roomModeManual = byId('roomModeManual');
+      const classroomRooms = classroomData.rooms || [];
+      let userSelectedRoomMode = false;
+      const groups = ['academic','library','dorm','dining','sport','service','other'];
+      const labelFor = {academic:'教学科研',library:'图书馆',dorm:'宿舍住宅',dining:'餐饮',sport:'运动',service:'公共服务',other:'其他地点'};
+      const allLocations = () => data.campuses.flatMap(c => c.locations);
+      const totalPlaces = data.campuses.reduce((sum, c) => sum + c.location_count, 0);
+      const totalFloors = allLocations().filter(x => x.floor_count).length;
+      byId('placeCount').textContent = totalPlaces;
+      byId('floorCount').textContent = totalFloors;
+      byId('classroomCount').textContent = classroomData.summary?.room_label_count ?? classroomRooms.length;
+
+      for (const campus of data.campuses) {
+        const option = document.createElement('option'); option.value = campus.id; option.textContent = campus.name; campusSelect.append(option);
+      }
+
+      function svgElement(name, attributes = {}) {
+        const element = document.createElementNS('http://www.w3.org/2000/svg', name);
+        for (const [key, value] of Object.entries(attributes)) element.setAttribute(key, String(value));
+        return element;
+      }
+
+      function pointList(points) {
+        return points.map(point => `${point[0]},${point[1]}`).join(' ');
+      }
+
+      function renderMap() {
+        const campus = mapData.campuses.find(c => c.id === campusSelect.value);
+        const container = byId('campusMapContainer');
+        if (!campus) { container.replaceChildren(); syncMapSelection(); return; }
+        const [minX, minY, maxX, maxY] = campus.bounds;
+        const width = maxX - minX, height = maxY - minY;
+        const padding = Math.max(width, height) * .045;
+        const svg = svgElement('svg', {
+          class: 'campus-map',
+          viewBox: `${minX-padding} ${minY-padding} ${width+padding*2} ${height+padding*2}`,
+          role: 'img',
+          'aria-label': `${campus.name}二维地点示意图`
+        });
+        const world = svgElement('g', {transform: `translate(0 ${minY+maxY}) scale(1 -1)`});
+        world.append(svgElement('polygon', {class: 'campus-boundary', points: pointList(campus.boundary)}));
+        const locationIds = new Set(campus.places.map(place => place.id));
+        for (const area of campus.areas) {
+          if (locationIds.has(area.id)) continue;
+          world.append(svgElement('polygon', {class: 'map-area', points: pointList(area.polygon)}));
+        }
+        for (const road of campus.roads) {
+          world.append(svgElement('polyline', {class: 'map-road', points: pointList(road.points)}));
+        }
+        for (const building of campus.buildings) {
+          if (locationIds.has(building.id)) continue;
+          world.append(svgElement('polygon', {class: 'map-building', points: pointList(building.polygon)}));
+        }
+        const radius = Math.max(3, Math.max(width, height) * .007);
+        for (const place of campus.places) {
+          const selected = place.id === locationSelect.value;
+          const shape = place.polygon
+            ? svgElement('polygon', {class: `map-place-shape${selected ? ' selected' : ''}`, points: pointList(place.polygon), 'data-location-id': place.id, tabindex: 0, role: 'button', 'aria-label': place.name})
+            : svgElement('circle', {class: `map-place-point${selected ? ' selected' : ''}`, cx: place.position[0], cy: place.position[1], r: radius, 'data-location-id': place.id, tabindex: 0, role: 'button', 'aria-label': place.name});
+          const title = svgElement('title'); title.textContent = place.name; shape.append(title);
+          shape.addEventListener('click', () => {
+            clearRoomSelection();
+            locationSelect.value = place.id;
+            fillFloors(); renderPath(); syncMapSelection();
+          });
+          shape.addEventListener('keydown', event => {
+            if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); shape.dispatchEvent(new MouseEvent('click', {bubbles: true})); }
+          });
+          world.append(shape);
+        }
+        svg.append(world);
+        container.replaceChildren(svg);
+        syncMapSelection();
+      }
+
+      function syncMapSelection() {
+        const {campus, place} = selectedLocation();
+        byId('mapSelection').textContent = !campus
+          ? '所选旧项目房间名称暂未关联到校区地图。'
+          : (place ? `${campus.name}　›　${place.display_name}` : `${campus.name}：点击地图或在下方列表选择地点。`);
+        const svg = byId('campusMapContainer').querySelector('svg');
+        if (!svg) return;
+        for (const shape of svg.querySelectorAll('[data-location-id]')) {
+          const selected = shape.getAttribute('data-location-id') === locationSelect.value;
+          shape.classList.toggle('selected', selected);
+        }
+      }
+
+      function fillLocations() {
+        const campus = data.campuses.find(c => c.id === campusSelect.value);
+        locationSelect.replaceChildren();
+        if (!campus) {
+          locationSelect.add(new Option('该房间暂未关联地图地点', ''));
+          byId('locationHint').textContent = '这个旧项目房间名称还没有可靠的校区/地图楼栋对应。';
+          fillFloors(); renderPath(); renderMap();
+          return;
+        }
+        const start = new Option('请选择建筑或地点', ''); locationSelect.add(start);
+        for (const group of groups) {
+          const matches = campus.locations.filter(l => l.category === group);
+          if (!matches.length) continue;
+          const optgroup = document.createElement('optgroup'); optgroup.label = `${labelFor[group]} (${matches.length})`;
+          for (const place of matches) {
+            const option = document.createElement('option'); option.value = place.id; option.textContent = place.display_name; optgroup.append(option);
+          }
+          locationSelect.append(optgroup);
+        }
+        byId('locationHint').textContent = `${campus.name}：${campus.location_count} 个可选点位，按用途分组显示。`;
+        fillFloors(); renderPath(); renderMap();
+      }
+
+      function selectedLocation() {
+        const campus = data.campuses.find(c => c.id === campusSelect.value);
+        return {campus, place: campus?.locations.find(l => l.id === locationSelect.value)};
+      }
+
+      function groupedClassrooms() {
+        const groups = new Map();
+        for (const room of classroomRooms) {
+          const key = room.location_id
+            ? `${room.campus_id}|${room.location_id}`
+            : `unmapped|${room.building_name}`;
+          if (!groups.has(key)) {
+            const label = room.location_id
+              ? `${room.campus_name} · ${room.building_name}`
+              : `待地图关联 · ${room.building_name}`;
+            groups.set(key, {key, label, campus_id: room.campus_id, mapped: Boolean(room.location_id), rooms: []});
+          }
+          groups.get(key).rooms.push(room);
+        }
+        return [...groups.values()].sort((a, b) => {
+          if (a.mapped !== b.mapped) return a.mapped ? -1 : 1;
+          return a.label.localeCompare(b.label, 'zh-CN');
+        });
+      }
+
+      function renderClassroomDirectory() {
+        const root = byId('fullClassroomCatalog');
+        root.replaceChildren();
+        const groups = groupedClassrooms();
+        for (const group of groups) {
+          const section = document.createElement('div'); section.className = 'catalog-campus';
+          const heading = document.createElement('h3'); heading.textContent = `${group.label} · ${group.rooms.length} 个名称`; section.append(heading);
+          const chips = document.createElement('div'); chips.className = 'catalog-list';
+          for (const room of group.rooms) {
+            const chip = document.createElement('span'); chip.className = 'place-chip';
+            chip.textContent = room.name;
+            const small = document.createElement('small');
+            small.textContent = room.mapping_status === 'mapped'
+              ? (room.floor ? `${room.floor}层` : '楼层未识别')
+              : (room.mapping_status === 'needs_review' ? '待核对' : '未关联');
+            chip.append(small); chips.append(chip);
+          }
+          section.append(chips); root.append(section);
+        }
+        const summary = classroomData.summary || {};
+        byId('classroomListSummary').textContent = `展开全部 ${summary.room_label_count ?? classroomRooms.length} 个名称（含待地图关联项）`;
+        byId('classroomSourceNote').textContent = `来源：${classroomData.source?.name || '本地旧项目'}；快照日期 ${classroomData.source?.snapshot_date || '未记录'}。只保留房间名称，不含课表内容。`;
+      }
+
+      function roomMode() {
+        return roomModeManual.checked ? 'manual' : 'catalog';
+      }
+
+      function roomsForLocation() {
+        const {campus, place} = selectedLocation();
+        if (!campus || !place) return [];
+        return classroomRooms.filter(room => room.campus_id === campus.id && room.location_id === place.id);
+      }
+
+      function currentCatalogRoom() {
+        return roomMode() === 'catalog'
+          ? classroomRooms.find(room => room.id === roomSelect.value) || null
+          : null;
+      }
+
+      function selectedRoomName() {
+        if (roomMode() === 'manual') return roomManualInput.value.trim();
+        return currentCatalogRoom()?.name || '';
+      }
+
+      function refreshRoomOptions() {
+        const {campus, place} = selectedLocation();
+        const status = byId('roomStatus');
+        const catalogRooms = roomsForLocation();
+        const catalogModeAvailable = !place || catalogRooms.length > 0;
+        roomModeCatalog.disabled = !catalogModeAvailable;
+        if (place && !catalogRooms.length && roomMode() === 'catalog') {
+          roomModeManual.checked = true;
+          roomSelect.value = '';
+        }
+        const mode = roomMode();
+        byId('roomSelectWrap').hidden = mode !== 'catalog';
+        byId('roomManualWrap').hidden = mode !== 'manual';
+        roomSelect.replaceChildren();
+
+        if (!place) {
+          roomSelect.add(new Option('先选建筑和楼层', ''));
+          roomSelect.disabled = true;
+          status.className = 'status';
+          status.textContent = mode === 'catalog'
+            ? '先选教学楼和楼层，右侧会显示该层收录的教室。'
+            : '手动填写模式已选；此时不会提交目录教室。';
+          return;
+        }
+        if (!catalogRooms.length) {
+          roomSelect.add(new Option('该地点没有匹配的旧目录教室', ''));
+          roomSelect.disabled = true;
+          status.className = 'status warn';
+          status.textContent = '旧项目没有可靠对应的教室清单；当前只能手动填写。';
+          return;
+        }
+        if (mode === 'manual') {
+          roomSelect.add(new Option('手动填写模式已选', ''));
+          roomSelect.disabled = true;
+          status.className = 'status';
+          status.textContent = '手动填写模式已选；已有教室选择已清空。';
+          return;
+        }
+        if (!floorSelect.value) {
+          roomSelect.add(new Option('先选择楼层', ''));
+          roomSelect.disabled = true;
+          status.className = 'status';
+          status.textContent = `已选 ${campus.name} · ${place.display_name}；选定楼层后显示该层教室。`;
+          return;
+        }
+
+        const available = catalogRooms.filter(room => room.floor === Number(floorSelect.value));
+        roomSelect.add(new Option(`选择${floorSelect.value}层教室（${available.length}间）`, ''));
+        for (const room of available) roomSelect.add(new Option(room.name, room.id));
+        roomSelect.disabled = available.length === 0;
+        const selectedRoom = currentCatalogRoom();
+        status.className = selectedRoom ? 'status good' : (available.length ? 'status' : 'status warn');
+        status.textContent = selectedRoom
+          ? `已选 ${selectedRoom.name}；来源为 ${classroomData.source?.snapshot_date || '旧项目'} 静态目录。`
+          : available.length
+            ? `${campus.name} · ${place.display_name} · ${floorSelect.value}层：可选 ${available.length} 间。`
+            : `旧目录没有 ${floorSelect.value} 层的可识别房间；可以切换到手动填写。`;
+      }
+
+      function fillFloors() {
+        const {campus, place} = selectedLocation();
+        floorSelect.replaceChildren();
+        const status = byId('floorStatus');
+        if (!place) {
+          floorSelect.disabled = true; floorSelect.add(new Option('先选建筑/地点', ''));
+          status.className = 'status'; status.textContent = '楼层选项根据目录中明确记录的层数生成。';
+          refreshRoomOptions();
+          return;
+        }
+        const roomEntries = classroomRooms.filter(room => room.campus_id === campus.id && room.location_id === place.id);
+        const roomFloors = [...new Set(roomEntries.map(room => room.floor).filter(Number.isInteger))].sort((a, b) => a - b);
+        if (roomEntries.length && roomFloors.length) {
+          floorSelect.disabled = false; floorSelect.add(new Option('不确定', ''));
+          for (const floor of roomFloors) floorSelect.add(new Option(`${floor} 层`, String(floor)));
+          status.className = 'status good';
+          status.textContent = `旧目录中有 ${roomEntries.length} 个房间名称；楼层按房间号推断，可选 ${roomFloors.join('、')} 层。`;
+          refreshRoomOptions();
+          return;
+        }
+        if (!place.floor_count) {
+          floorSelect.disabled = true; floorSelect.add(new Option('来源未标楼层', ''));
+          status.className = 'status warn'; status.textContent = '地图记录没有楼层数；此处不猜楼层。可在“房间/教室”栏补充文字。';
+          refreshRoomOptions();
+          return;
+        }
+        floorSelect.disabled = false; floorSelect.add(new Option('不确定', ''));
+        for (let n = 1; n <= place.floor_count; n++) floorSelect.add(new Option(`${n} 层`, String(n)));
+        status.className = 'status good'; status.textContent = `来源记录 ${place.floor_count} 层；下拉项按 1 至 ${place.floor_count} 层生成。`;
+        refreshRoomOptions();
+      }
+
+      function renderPath() {
+        const {campus, place} = selectedLocation();
+        const parts = [];
+        if (campus) parts.push(campus.name);
+        if (place) parts.push(place.display_name);
+        if (!parts.length) { byId('selectedPath').textContent = '请选择校区和地点'; return; }
+        if (floorSelect.value) parts.push(`${floorSelect.value} 层`);
+        const roomName = selectedRoomName();
+        if (roomName) parts.push(roomName);
+        byId('selectedPath').textContent = parts.join('  ›  ');
+      }
+
+      function renderRecord() {
+        const {campus, place} = selectedLocation();
+        const selectedRoom = currentCatalogRoom();
+        const dateTime = byId('foundTime').value;
+        const record = {
+          record_type: 'found',
+          found_at_local: dateTime || null,
+          timezone: 'Asia/Shanghai',
+          campus: campus ? {id: campus.id, name: campus.name} : null,
+          location: place ? {id: place.id, name: place.name, display_name: place.display_name, category: place.category, source_status: place.status} : null,
+          floor: floorSelect.value ? Number(floorSelect.value) : null,
+          room_or_classroom: selectedRoomName() || null,
+          classroom_catalog_entry: selectedRoom ? {
+            id: selectedRoom.id,
+            snapshot_date: classroomData.source?.snapshot_date || null,
+            mapping_status: selectedRoom.mapping_status,
+            source_building: selectedRoom.building_name
+          } : null,
+          item_description: byId('description').value.trim() || null,
+          external_api_used: false
+        };
+        byId('recordOutput').textContent = JSON.stringify(record, null, 2);
+        renderPath();
+      }
+
+      function clearRoomSelection() {
+        roomSelect.value = '';
+        roomManualInput.value = '';
+        if (!userSelectedRoomMode) {
+          roomModeCatalog.checked = true;
+          roomModeManual.checked = false;
+        }
+      }
+
+      function switchRoomMode() {
+        userSelectedRoomMode = true;
+        if (roomMode() === 'catalog') roomManualInput.value = '';
+        else roomSelect.value = '';
+        refreshRoomOptions();
+        renderPath();
+      }
+
+      function renderFullCatalog() {
+        const root = byId('fullCatalog'); root.replaceChildren();
+        for (const campus of data.campuses) {
+          const section = document.createElement('div'); section.className = 'catalog-campus';
+          const heading = document.createElement('h3'); heading.textContent = `${campus.name} · ${campus.location_count} 个点位`; section.append(heading);
+          for (const group of groups) {
+            const list = campus.locations.filter(l => l.category === group);
+            if (!list.length) continue;
+            const subheading = document.createElement('h4'); subheading.textContent = `${labelFor[group]} · ${list.length}`; section.append(subheading);
+            const chips = document.createElement('div'); chips.className = 'catalog-list';
+            for (const place of list) {
+              const chip = document.createElement('span'); chip.className = 'place-chip';
+              chip.textContent = place.display_name;
+              if (place.floor_count) { const small = document.createElement('small'); small.textContent = `${place.floor_count}层`; chip.append(small); }
+              chips.append(chip);
+            }
+            section.append(chips);
+          }
+          root.append(section);
+        }
+      }
+
+      function setDefaultTime() {
+        const now = new Date(); now.setMinutes(0, 0, 0); now.setHours(now.getHours() + 1);
+        const pad = n => String(n).padStart(2, '0');
+        byId('foundTime').value = `${now.getFullYear()}-${pad(now.getMonth()+1)}-${pad(now.getDate())}T${pad(now.getHours())}:00`;
+      }
+
+      campusSelect.addEventListener('change', () => {
+        clearRoomSelection();
+        fillLocations();
+      });
+      locationSelect.addEventListener('change', () => {
+        clearRoomSelection();
+        fillFloors(); renderPath(); syncMapSelection();
+      });
+      floorSelect.addEventListener('change', () => {
+        if (currentCatalogRoom()) roomSelect.value = '';
+        refreshRoomOptions(); renderPath();
+      });
+      roomSelect.addEventListener('change', () => {
+        const selectedRoom = currentCatalogRoom();
+        const status = byId('roomStatus');
+        if (selectedRoom) {
+          status.className = 'status good';
+          status.textContent = `已选 ${selectedRoom.name}；来源为 ${classroomData.source?.snapshot_date || '旧项目'} 静态目录。`;
+        } else {
+          refreshRoomOptions();
+        }
+        renderPath();
+      });
+      roomModeCatalog.addEventListener('change', switchRoomMode);
+      roomModeManual.addEventListener('change', switchRoomMode);
+      roomManualInput.addEventListener('input', renderPath);
+      byId('renderResult').addEventListener('click', renderRecord);
+      byId('sourceSummary').textContent = `${data.source.name}；地点目录按校区边界过滤并移除重复区域点。房间目录有 ${classroomData.summary?.room_label_count ?? classroomRooms.length} 个本地快照名称，其中 ${classroomData.summary?.map_linked_count ?? 0} 个关联地图地点。`;
+      byId('attribution').textContent = `${data.source.attribution}　${mapData.attribution}`;
+      setDefaultTime(); renderFullCatalog(); renderClassroomDirectory(); fillLocations(); renderRecord();
+    })();
+  </script>
+</body>
+</html>
