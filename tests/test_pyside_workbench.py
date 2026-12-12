@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
 import pytest
 from app.core.config import load_config
 
@@ -57,28 +59,97 @@ def test_bundled_query_ranks_candidates_without_model(tmp_path, config_file, mon
                 break
             QTest.qWait(20)
         assert window.worker is None
-        assert window.results.rowCount() == len(runtime.found_items)
-        assert "银色保温瓶" in window.results.item(0, 1).text()
-        assert window.results.item(0, 3).text() == "—"
-        assert window.results.item(0, 2).font().families()[0] == theme.display_family
+        assert window.results.count() == len(runtime.found_items)
+        assert "银色保温瓶" in window.results.item(0).text()
+        first_card = window.results.itemWidget(window.results.item(0))
+        title_label = first_card.findChild(widgets.QLabel, "candidateTitle")
+        assert title_label is not None
+        assert title_label.font().families()[0] == theme.display_family
         assert window.date.font().families()[0] == theme.display_family
+        assert not window.details_panel.isVisible()
+        window.results.setCurrentRow(0)
+        assert window.details_panel.isVisible()
         assert "排序分" in window.explanation.toPlainText()
+        assert "没有模型相似度分" in window.explanation.toPlainText()
+        assert "最终排序分" in window.explanation.toPlainText()
         assert window.match_button.isEnabled()
         assert window.query_form.isVisible() and window.results.isVisible()
-        assert window.results.viewport().height() >= window.results.rowHeight(0)
-        assert window.results.horizontalScrollBar().isVisible()
-        compact_record_width = window.results.columnWidth(1)
+        assert window.results.viewport().height() >= window.results.item(0).sizeHint().height()
+        assert not window.results.horizontalScrollBar().isVisible()
+        compact_card_width = first_card.width()
         assert "银色保温壶" in window.description.toPlainText()
         window.resize(1240, 780)
         app.processEvents()
-        assert window.results.width() == window.split.widget(1).width()
-        assert window.results.horizontalHeader().length() == window.results.viewport().width()
-        assert window.results.columnWidth(1) > compact_record_width
+        assert window.results.viewport().width() > compact_card_width
+        assert window.results.itemWidget(window.results.item(0)).width() > compact_card_width
         window.dark_mode_action.trigger()
         assert window.dark_mode_action.isChecked()
-        assert window.results.rowCount() == len(runtime.found_items)
+        assert window.results.count() == len(runtime.found_items)
     finally:
         if window.worker is not None:
             window.worker.wait()
             app.processEvents()
+        window.close()
+
+
+def test_publish_dialog_saves_and_adds_searchable_found_record(
+    tmp_path, project_root, config_file, monkeypatch
+):
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    widgets = pytest.importorskip("PySide6.QtWidgets")
+    from app.ui import pyside_app, validation_matching
+
+    config = load_config(
+        config_file,
+        env={
+            "CAMPUS_LOST_FOUND_DATA_DIR": str(tmp_path),
+            "CAMPUS_LOST_FOUND_MODEL_DIR": str(tmp_path / "weights"),
+        },
+    )
+    monkeypatch.setattr(validation_matching, "DEFAULT_LOCAL_WEIGHTS", tmp_path / "missing.pt")
+    app = widgets.QApplication.instance() or widgets.QApplication([])
+    theme = pyside_app.PaperTheme(app)
+    theme.apply()
+    runtime = validation_matching.ValidationMatchingRuntime(
+        config=config, bundled_samples=True, fusion_model_path=tmp_path / "missing.json"
+    )
+    window = pyside_app.MatchingWindow(runtime, theme)
+    window.show()
+
+    try:
+        dialog = pyside_app.FoundRecordPublishDialog(
+            runtime, window._images, theme, window
+        )
+        dialog.title_input.setText("紫色数据线")
+        dialog.description_input.setPlainText("紫色编织 USB-C 充电线，带白色理线带")
+        image_path = project_root / "tests" / "fixtures" / "matching" / "thermos.jpg"
+        dialog.selected_image_path = image_path
+        dialog.image_path_input.setText(image_path.name)
+        dialog.buttons.button(
+            widgets.QDialogButtonBox.StandardButton.Save
+        ).click()
+        assert dialog.result() == pyside_app.QDialog.DialogCode.Accepted
+        assert dialog.created_item is not None
+        window._append_published_item(dialog.created_item)
+
+        assert len(runtime.found_items) == 4
+        published = runtime.found_items[-1]
+        assert published.title == "紫色数据线"
+        assert Path(published.image_paths[0]).is_file()
+        assert window.found_list.count() == 4
+        assert "4 条拾得记录" in window.archive_count.text()
+
+        restarted = validation_matching.ValidationMatchingRuntime(
+            config=config, bundled_samples=True, fusion_model_path=tmp_path / "missing.json"
+        )
+        assert len(restarted.found_items) == 4
+        assert restarted.found_items[-1].title == "紫色数据线"
+        result = runtime.run(
+            raw_text=published.raw_description,
+            image_path=None,
+            lost_at=published.found_at,
+            location=published.location or "",
+        )
+        assert result.candidates[0].found_item_id == published.id
+    finally:
         window.close()

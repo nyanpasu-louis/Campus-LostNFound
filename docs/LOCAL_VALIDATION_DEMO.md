@@ -97,3 +97,23 @@ python main.py --require-model
 ```powershell
 python -m pytest -q --basetemp=data/local_validation/pytest-tmp
 ```
+
+## 发布拾得记录并立即检索
+
+桌面工作台支持从顶部的「发布拾得信息」打开发布表单，录入物品名称、描述、拾得照片、日期时间和校区地点后点击「发布记录」。新记录会立即进入「拾得档案」和候选池，也会复制照片并保存到本地 SQLite；应用重新启动后，记录仍可查看和检索。
+
+首次启动时，现有本地验证清单会写入同一拾得档案，便于新发布记录与已有候选一起排序。运行数据默认位于 `data/local_validation/prototype_found_items.db` 与 `data/local_validation/images/`，均由 `.gitignore` 排除在版本控制之外。
+
+手工验收步骤：
+
+1. 启动 `python main.py`，点击「发布拾得信息」。
+2. 填入物品名称和描述，选择照片，设置拾得时间，并从校区地点选择器选择地点。
+3. 点击「发布记录」，在「拾得档案」中确认新记录及照片。
+4. 在「失物查询」中填写相同物品的文字，设置相近时间和地点后运行匹配；也可添加查询照片测试图文输入。
+5. 关闭并重新启动程序，确认新记录仍在档案中并参与候选排序。
+
+验证这条流程的自动化用例：
+
+```powershell
+python -m pytest -q tests/test_local_validation_store.py tests/test_pyside_workbench.py
+```

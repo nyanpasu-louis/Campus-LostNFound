@@ -86,7 +86,12 @@ QLabel[role="heading"] {{ font-size: 23px; font-weight: 500; }}
 QLabel[role="section"] {{ font-size: 17px; font-weight: 500; }}
 QLabel[role="secondary"] {{ color: {muted}; font-size: 13px; }}
 QLabel[role="warning"] {{ color: {warning}; font-size: 13px; }}
+QLabel[role="candidate-rank"] {{ color: {accent}; font-size: 24px; font-weight: 600; }}
+QLabel[role="candidate-title"] {{ color: {text}; font-size: 16px; font-weight: 500; }}
 QFrame[role="rule"] {{ border: none; border-top: 1px solid {border}; }}
+QFrame#candidateCard {{ background: {background}; border: 1px solid {border}; }}
+QFrame#candidateCard[selected="true"] {{ background: {selection}; border: 1px solid {accent}; }}
+QFrame#matchDetails {{ background: {alternate}; border: 1px solid {border}; }}
 QPushButton {{
     border: 1px solid {strong}; border-radius: 0; padding: 6px 12px; min-height: 20px;
     background: transparent;
@@ -132,6 +137,8 @@ QListView#records::item:selected {{
     color: {text}; background: {selection}; border-left: 1px solid {accent};
 }}
 QListView#records:focus {{ border: 1px solid {strong}; }}
+QListView#candidateList {{ background: transparent; border: 0; outline: 0; }}
+QListView#candidateList::item {{ background: transparent; border: 0; padding: 1px 0; }}
 QScrollBar:vertical {{ background: {background}; width: 11px; margin: 0; }}
 QScrollBar#queryScrollBar:vertical {{ background: {surface}; margin: 0 3px; }}
 QScrollBar:horizontal {{ background: {background}; height: 11px; margin: 0; }}

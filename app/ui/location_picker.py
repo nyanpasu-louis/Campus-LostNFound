@@ -7,7 +7,7 @@ import re
 from functools import cache
 
 from PySide6.QtCore import QPointF, Qt, Signal
-from PySide6.QtGui import QPainter, QPen, QPolygonF
+from PySide6.QtGui import QBrush, QColor, QPainter, QPen, QPolygonF
 from PySide6.QtWidgets import (
     QComboBox,
     QDialog,
@@ -40,7 +40,7 @@ def _room_token(name: str) -> str:
 
 
 class CampusMap(QGraphicsView):
-    place_clicked = Signal(str)
+    place_previewed = Signal(str)
 
     def __init__(self, campus: dict, selected_id: str | None):
         scene = QGraphicsScene()
@@ -54,6 +54,12 @@ class CampusMap(QGraphicsView):
         palette = self.palette()
         pen = QPen(palette.mid().color())
         pen.setCosmetic(True)
+        self._normal_brush = palette.alternateBase()
+        self._normal_pen = pen
+        self._selected_brush = QBrush(QColor("#79C782"))
+        self._selected_pen = QPen(QColor("#31753B"), 2)
+        self._selected_pen.setCosmetic(True)
+        self._place_features = {}
         boundary = _polygon(campus["boundary"])
         scene.addPolygon(boundary, pen, palette.base())
         place_ids = {place["id"] for place in campus["places"]}
@@ -68,27 +74,37 @@ class CampusMap(QGraphicsView):
         for building in campus["buildings"]:
             if building["id"] not in place_ids:
                 scene.addPolygon(_polygon(building["polygon"]), pen, palette.alternateBase())
-        marked = []
         for place in campus["places"]:
-            brush = palette.highlight() if place["id"] == selected_id else palette.alternateBase()
             if "polygon" in place:
-                feature = scene.addPolygon(_polygon(place["polygon"]), pen, brush)
+                feature = scene.addPolygon(
+                    _polygon(place["polygon"]), pen, self._normal_brush
+                )
             elif "position" in place:
                 x, y = place["position"]
-                feature = scene.addEllipse(x - 9, -y - 9, 18, 18, pen, brush)
+                feature = scene.addEllipse(
+                    x - 9, -y - 9, 18, 18, pen, self._normal_brush
+                )
             else:
                 continue
             feature.setData(0, place["id"])
             feature.setToolTip(place["name"])
             feature.setCursor(Qt.CursorShape.PointingHandCursor)
-            if place["id"] == selected_id:
-                marked.append(feature)
-        for feature in marked:
-            outline = QPen(palette.link().color(), 2)
-            outline.setCosmetic(True)
-            feature.setPen(outline)
-            feature.setZValue(1)
+            self._place_features[place["id"]] = feature
+        self.set_previewed_place(selected_id)
         scene.setSceneRect(boundary.boundingRect().adjusted(-12, -12, 12, 12))
+
+    def set_previewed_place(self, place_id: str | None) -> bool:
+        if place_id is not None and place_id not in self._place_features:
+            return False
+        for feature_id, feature in self._place_features.items():
+            selected = feature_id == place_id
+            feature.setBrush(
+                self._selected_brush if selected else self._normal_brush
+            )
+            feature.setPen(self._selected_pen if selected else self._normal_pen)
+            feature.setZValue(1 if selected else 0)
+        self._previewed_place_id = place_id
+        return True
 
     def resizeEvent(self, event):
         super().resizeEvent(event)
@@ -98,8 +114,9 @@ class CampusMap(QGraphicsView):
         if event.button() == Qt.MouseButton.LeftButton:
             for feature in self.items(event.position().toPoint()):
                 if place_id := feature.data(0):
-                    self.place_clicked.emit(place_id)
-                    return
+                    if self.set_previewed_place(place_id):
+                        self.place_previewed.emit(place_id)
+                        return
         super().mouseReleaseEvent(event)
 
 
@@ -158,7 +175,10 @@ class LocationPicker(QWidget):
         self.place_combo.blockSignals(True)
         self.place_combo.clear()
         self.place_combo.addItem("请选择地点", None)
-        places = [place for place in campus["locations"] if place.get("status") == "existing"]
+        places = [
+            place for place in campus["locations"]
+            if place.get("status") in {"existing", "unmarked"}
+        ]
         names = [place.get("display_name") or place["name"] for place in places]
         for name, place in zip(names, places, strict=True):
             label = f"{name} · {place['id']}" if names.count(name) > 1 else name
@@ -195,9 +215,15 @@ class LocationPicker(QWidget):
         self.room_combo.setCurrentIndex(-1)
         self.room_combo.setEnabled(self.place_combo.currentData() is not None)
 
-    def select_place(self, place_id: str) -> bool:
+    def select_place(self, place_id: str, campus_id: str | None = None) -> bool:
+        if campus_id is not None and self.campus_combo.currentData() != campus_id:
+            campus_index = self.campus_combo.findData(campus_id)
+            if campus_index < 0:
+                return False
+            self.campus_combo.setCurrentIndex(campus_index)
         for index in range(1, self.place_combo.count()):
-            if self.place_combo.itemData(index)["id"] == place_id:
+            place = self.place_combo.itemData(index)
+            if place and place["id"] == place_id:
                 self.place_combo.setCurrentIndex(index)
                 return True
         return False
@@ -211,18 +237,55 @@ class LocationPicker(QWidget):
         dialog.setWindowTitle(f"{campus['name']} · 校区地图")
         dialog.resize(640, 540)
         layout = QVBoxLayout(dialog)
+
+        selected_id = place["id"] if place else None
+        selected_label = QLabel(
+            f"地图预选：{place.get('display_name') or place['name']}"
+            if place
+            else "点击地图上的地点预选，绿色标记后点确认写入表单。"
+        )
+        selected_label.setWordWrap(True)
+        layout.addWidget(selected_label)
+
         view = CampusMap(campus, place["id"] if place else None)
         layout.addWidget(view, 1)
         credit = QLabel(geometry["attribution"])
         credit.setProperty("role", "secondary")
         credit.setWordWrap(True)
         layout.addWidget(credit)
-        view.place_clicked.connect(
-            lambda place_id: dialog.accept() if self.select_place(place_id) else None
-        )
-        close_button = QPushButton("关闭")
-        close_button.clicked.connect(dialog.reject)
-        layout.addWidget(close_button, alignment=Qt.AlignmentFlag.AlignRight)
+
+        pending_selection = {"place_id": selected_id}
+
+        def preview_place(place_id: str) -> None:
+            pending_selection["place_id"] = place_id
+            preview = next(
+                entry
+                for entry in self.campuses[campus_id]["locations"]
+                if entry["id"] == place_id
+            )
+            selected_label.setText(
+                f"地图预选：{preview.get('display_name') or preview['name']}"
+            )
+            confirm_button.setEnabled(True)
+
+        view.place_previewed.connect(preview_place)
+
+        def confirm_selection() -> None:
+            place_id = pending_selection["place_id"]
+            if place_id and self.select_place(place_id, campus_id):
+                dialog.accept()
+
+        actions = QHBoxLayout()
+        actions.addStretch()
+        cancel_button = QPushButton("取消")
+        cancel_button.clicked.connect(dialog.reject)
+        actions.addWidget(cancel_button)
+        confirm_button = QPushButton("确认")
+        confirm_button.setProperty("role", "primary")
+        confirm_button.setEnabled(selected_id is not None)
+        confirm_button.clicked.connect(confirm_selection)
+        actions.addWidget(confirm_button)
+        layout.addLayout(actions)
         dialog.exec()
 
     def value(self) -> str:
