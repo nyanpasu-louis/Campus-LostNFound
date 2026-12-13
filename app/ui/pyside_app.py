@@ -1,29 +1,21 @@
-"""PySide6 desktop UI for local multimodal matching validation."""
+"""Qt Widgets workbench for the project's local matching workflow."""
 
 from __future__ import annotations
 
-import json
-import re
-import traceback
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from typing import Any
 
-from app.ai.modality_fusion import MODALITY_NAMES
-from app.core.config import AppConfig
-from app.core.paths import PROJECT_ROOT
-from app.models.matching import MatchCandidate, MatchResult
-from app.ui.qt_compat import (
-    FRAME_STYLED_PANEL,
-    TABLE_NO_EDIT,
-    TABLE_SELECT_ROWS,
-    TABLE_SINGLE_SELECTION,
+from PySide6.QtCore import QDate, QSize, Qt, QThread, QTime, QTimeZone, Signal
+from PySide6.QtGui import QCloseEvent, QImageReader, QPixmap
+from PySide6.QtWidgets import (
     QApplication,
-    QButtonGroup,
-    QComboBox,
+    QDateTimeEdit,
+    QDialog,
+    QDialogButtonBox,
+    QDockWidget,
     QFileDialog,
-    QGridLayout,
-    QGroupBox,
+    QFormLayout,
+    QFrame,
     QHBoxLayout,
     QLabel,
     QLineEdit,
@@ -31,706 +23,739 @@ from app.ui.qt_compat import (
     QListWidgetItem,
     QMainWindow,
     QMessageBox,
-    QPixmap,
+    QPlainTextEdit,
     QProgressBar,
     QPushButton,
-    QRadioButton,
+    QScrollArea,
+    QSizePolicy,
     QSplitter,
-    Qt,
-    QTableWidget,
-    QTableWidgetItem,
-    QTextEdit,
-    QThread,
-    QUrl,
     QVBoxLayout,
-    QWebEngineView,
     QWidget,
-    Signal,
-    prepare_webengine_application,
-    run_application,
 )
-from app.ui.validation_matching import ValidationMatchingRuntime, resolve_workspace_path
 
-CATALOG_DIR = PROJECT_ROOT / "docs" / "reference" / "campus_location_demo"
+from app.ai.image_processor import ImageProcessor
+from app.core.config import AppConfig
+from app.core.exceptions import AppError
+from app.core.logger import get_logger
+from app.models.found_item import FoundItem
+from app.models.matching import MatchCandidate, MatchResult
+from app.ui.location_picker import LocationPicker
+from app.ui.theme import LG, MD, SM, PaperTheme
+from app.ui.validation_matching import (
+    DEFAULT_MANIFEST,
+    DEMO_PLACE_ID,
+    DEMO_QUERY_TIME,
+    ValidationMatchingRuntime,
+)
+
 LOCAL_TZ = timezone(timedelta(hours=8))
-MODALITY_LABELS = {
-    "image_to_image": "图→图",
-    "image_to_text": "图→文",
-    "text_to_image": "文→图",
-    "text_to_text": "文→文",
-}
+LOGGER = get_logger(__name__)
 
 
-def _load_location_data() -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
-    locations = json.loads(
-        (CATALOG_DIR / "campus_location_catalog.json").read_text(encoding="utf-8")
+def _label(text: str = "", role: str = "", *, wrap: bool = False) -> QLabel:
+    label = QLabel(text)
+    label.setTextFormat(Qt.TextFormat.PlainText)
+    label.setProperty("role", role)
+    label.setWordWrap(wrap)
+    return label
+
+
+def _rule() -> QFrame:
+    frame = QFrame()
+    frame.setProperty("role", "rule")
+    frame.setFixedHeight(1)
+    return frame
+
+
+def _readonly(name: str) -> QPlainTextEdit:
+    field = QPlainTextEdit()
+    field.setAccessibleName(name)
+    field.setReadOnly(True)
+    return field
+
+
+def _preview(label: QLabel, path: str, size: QSize) -> bool:
+    reader = QImageReader(path)
+    reader.setAutoTransform(True)
+    if reader.size().isValid():
+        reader.setScaledSize(reader.size().scaled(size, Qt.AspectRatioMode.KeepAspectRatio))
+    image = reader.read()
+    if image.isNull():
+        label.setText("照片无法预览")
+        return False
+    pixmap = QPixmap.fromImage(image).scaled(
+        size, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation
     )
-    classrooms = json.loads((CATALOG_DIR / "classroom_catalog.json").read_text(encoding="utf-8"))
-    campuses = [
-        {
-            "id": campus["id"],
-            "name": campus["name"],
-            "locations": [
-                place for place in campus["locations"] if place.get("status") == "existing"
-            ],
-        }
-        for campus in locations["campuses"]
-    ]
-    return campuses, classrooms["rooms"]
+    label.setPixmap(pixmap)
+    return True
 
 
-def _room_token(name: str) -> str:
-    digits = re.search(r"(\d{2,4})$", name)
-    if digits:
-        return f"{digits.group(1)}室"
-    return name if name.endswith(("室", "教室", "入口", "大厅")) else f"{name}室"
+def _found_details(found: FoundItem) -> str:
+    time = found.found_at.astimezone(LOCAL_TZ).strftime("%Y-%m-%d %H:%M") if found.found_at else "—"
+    return f"{found.raw_description}\n\n拾得时间  {time}\n拾得地点  {found.location or '—'}"
+
+
+class FoundRecordPublishDialog(QDialog):
+    """Publish and persist one image-plus-text found record."""
+
+    def __init__(
+        self,
+        runtime: ValidationMatchingRuntime,
+        image_processor: ImageProcessor,
+        theme: PaperTheme,
+        parent: QWidget | None = None,
+    ) -> None:
+        super().__init__(parent)
+        self.runtime = runtime
+        self.image_processor = image_processor
+        self.theme = theme
+        self.created_item: FoundItem | None = None
+        self.selected_image_path: Path | None = None
+        self.setWindowTitle("发布拾得信息")
+        self.setMinimumWidth(680)
+
+        layout = QVBoxLayout(self)
+        form = QFormLayout()
+        self.title_input = QLineEdit()
+        self.title_input.setAccessibleName("拾得物品名称")
+        self.title_input.setPlaceholderText("例如：黑色无线耳机盒")
+        form.addRow("物品名称", self.title_input)
+
+        self.description_input = QPlainTextEdit()
+        self.description_input.setAccessibleName("拾得物品描述")
+        self.description_input.setPlaceholderText("描述颜色、外观或明显特征")
+        self.description_input.setFixedHeight(76)
+        form.addRow("物品描述", self.description_input)
+
+        photo_row = QHBoxLayout()
+        self.image_path_input = QLineEdit()
+        self.image_path_input.setAccessibleName("拾得照片路径")
+        self.image_path_input.setReadOnly(True)
+        self.image_path_input.setPlaceholderText("选择一张拾得物品照片")
+        choose_photo = QPushButton("选择照片")
+        choose_photo.clicked.connect(self._choose_photo)
+        photo_row.addWidget(self.image_path_input, 1)
+        photo_row.addWidget(choose_photo)
+        form.addRow("拾得照片", photo_row)
+
+        self.found_time = QDateTimeEdit()
+        self.found_time.setAccessibleName("拾得时间，中国标准时间")
+        self.found_time.setFont(theme.numeric_font())
+        self.found_time.setCalendarPopup(True)
+        self.found_time.setDisplayFormat("yyyy-MM-dd HH:mm")
+        self.found_time.setTimeZone(QTimeZone(8 * 3600))
+        now = datetime.now(LOCAL_TZ)
+        self.found_time.setDate(QDate(now.year, now.month, now.day))
+        self.found_time.setTime(QTime(now.hour, now.minute))
+        form.addRow("拾得时间", self.found_time)
+
+        self.location = LocationPicker()
+        self.location.floor_combo.setFont(theme.numeric_font())
+        self.location.room_combo.setFont(theme.numeric_font())
+        if self.location.place_combo.count() > 1:
+            self.location.place_combo.setCurrentIndex(1)
+        form.addRow("拾得地点", self.location)
+        layout.addLayout(form)
+
+        self.message = _label(
+            "照片、名称、描述、时间和地点会保存到本机拾得档案。", "secondary", wrap=True
+        )
+        layout.addWidget(self.message)
+        self.buttons = QDialogButtonBox(
+            QDialogButtonBox.StandardButton.Save | QDialogButtonBox.StandardButton.Cancel
+        )
+        self.buttons.button(QDialogButtonBox.StandardButton.Save).setText("发布记录")
+        self.buttons.button(QDialogButtonBox.StandardButton.Cancel).setText("取消")
+        self.buttons.accepted.connect(self._save_record)
+        self.buttons.rejected.connect(self.reject)
+        layout.addWidget(self.buttons)
+
+    def _choose_photo(self) -> None:
+        formats = self.runtime.config.ai.allowed_image_formats
+        filters = " ".join(f"*.{ext.lstrip('.')}" for ext in formats)
+        path, _ = QFileDialog.getOpenFileName(self, "选择拾得照片", "", f"图片 ({filters})")
+        if not path:
+            return
+        try:
+            validated = self.image_processor.validate(path)
+            self.image_processor.load(validated)
+        except AppError as exc:
+            QMessageBox.warning(self, "无法使用照片", str(exc))
+            return
+        self.selected_image_path = validated
+        self.image_path_input.setText(validated.name)
+        self.image_path_input.setToolTip(str(validated))
+
+    def _save_record(self) -> None:
+        if self.selected_image_path is None:
+            QMessageBox.warning(self, "缺少拾得照片", "请选择一张拾得物品照片。")
+            return
+        found_at = self.found_time.dateTime().toPython().replace(tzinfo=LOCAL_TZ)
+        try:
+            self.created_item = self.runtime.publish_found_item(
+                title=self.title_input.text(),
+                description=self.description_input.toPlainText(),
+                image_path=self.selected_image_path,
+                found_at=found_at,
+                location=self.location.value(),
+            )
+        except AppError as exc:
+            QMessageBox.warning(self, "无法发布记录", str(exc))
+            return
+        self.accept()
 
 
 class MatchWorker(QThread):
     result_ready = Signal(object)
     failed = Signal(str)
 
-    def __init__(
-        self,
-        runtime: ValidationMatchingRuntime,
-        *,
-        raw_text: str,
-        image_path: str | None,
-        lost_at: datetime,
-        location: str,
-    ) -> None:
-        super().__init__()
+    def __init__(self, runtime: ValidationMatchingRuntime, query: dict, parent: QWidget):
+        super().__init__(parent)
         self.runtime = runtime
-        self.raw_text = raw_text
-        self.image_path = image_path
-        self.lost_at = lost_at
-        self.location = location
+        self.query = query
 
     def run(self) -> None:
         try:
-            self.result_ready.emit(
-                self.runtime.run(
-                    raw_text=self.raw_text,
-                    image_path=self.image_path,
-                    lost_at=self.lost_at,
-                    location=self.location,
-                )
-            )
-        except Exception as exc:  # pragma: no cover - displayed in the UI
-            self.failed.emit(f"{exc}\n\n{traceback.format_exc()}")
-
-
-class LocationPicker(QWidget):
-    """Cascading campus, place, floor and room controls."""
-
-    def __init__(self, parent: QWidget | None = None) -> None:
-        super().__init__(parent)
-        self.campuses, self.rooms = _load_location_data()
-        self._place_by_id: dict[tuple[str, str], dict[str, Any]] = {}
-
-        layout = QGridLayout(self)
-        layout.setContentsMargins(0, 0, 0, 0)
-        self.campus_combo = QComboBox()
-        self.place_combo = QComboBox()
-        self.floor_combo = QComboBox()
-        self.room_combo = QComboBox()
-        self.manual_room = QLineEdit()
-        self.manual_room.setPlaceholderText("例如：201室、北侧入口")
-        self.room_catalog_radio = QRadioButton("选择目录教室")
-        self.room_manual_radio = QRadioButton("手动填写")
-        self.room_catalog_radio.setChecked(True)
-        self.room_mode = QButtonGroup(self)
-        self.room_mode.addButton(self.room_catalog_radio)
-        self.room_mode.addButton(self.room_manual_radio)
-
-        layout.addWidget(QLabel("校区"), 0, 0)
-        layout.addWidget(self.campus_combo, 0, 1)
-        layout.addWidget(QLabel("建筑 / 地点"), 0, 2)
-        layout.addWidget(self.place_combo, 0, 3)
-        layout.addWidget(QLabel("楼层"), 1, 0)
-        layout.addWidget(self.floor_combo, 1, 1)
-        room_mode_row = QHBoxLayout()
-        room_mode_row.addWidget(self.room_catalog_radio)
-        room_mode_row.addWidget(self.room_manual_radio)
-        room_mode_row.addStretch(1)
-        layout.addLayout(room_mode_row, 1, 2)
-        room_input = QWidget()
-        room_input_layout = QVBoxLayout(room_input)
-        room_input_layout.setContentsMargins(0, 0, 0, 0)
-        room_input_layout.addWidget(self.room_combo)
-        room_input_layout.addWidget(self.manual_room)
-        layout.addWidget(room_input, 1, 3)
-        self.hint = QLabel("选择地点后可选楼层；有房间目录的楼层会联动显示教室。")
-        self.hint.setWordWrap(True)
-        layout.addWidget(self.hint, 2, 0, 1, 4)
-
-        for campus in self.campuses:
-            self.campus_combo.addItem(campus["name"], campus["id"])
-        self.campus_combo.currentIndexChanged.connect(self._populate_places)
-        self.place_combo.currentIndexChanged.connect(self._populate_floors)
-        self.floor_combo.currentIndexChanged.connect(self._populate_rooms)
-        self.room_catalog_radio.toggled.connect(self._toggle_room_mode)
-        self._populate_places()
-
-    def _current_campus(self) -> dict[str, Any] | None:
-        campus_id = self.campus_combo.currentData()
-        return next((campus for campus in self.campuses if campus["id"] == campus_id), None)
-
-    def _populate_places(self) -> None:
-        self.place_combo.blockSignals(True)
-        self.place_combo.clear()
-        campus = self._current_campus()
-        if campus is not None:
-            for place in campus["locations"]:
-                display_name = place.get("display_name") or place["name"]
-                key = (campus["id"], place["id"])
-                count = sum(
-                    1
-                    for candidate in campus["locations"]
-                    if (candidate.get("display_name") or candidate["name"]) == display_name
-                )
-                label = f"{display_name} · {place['id']}" if count > 1 else display_name
-                self._place_by_id[key] = place
-                self.place_combo.addItem(label, place["id"])
-        self.place_combo.blockSignals(False)
-        self._populate_floors()
-
-    def _selected_place(self) -> dict[str, Any] | None:
-        campus = self._current_campus()
-        if campus is None:
-            return None
-        place_id = self.place_combo.currentData()
-        return self._place_by_id.get((campus["id"], place_id))
-
-    def _populate_floors(self) -> None:
-        self.floor_combo.blockSignals(True)
-        self.floor_combo.clear()
-        place = self._selected_place()
-        campus = self._current_campus()
-        linked_rooms = []
-        if place is not None and campus is not None:
-            linked_rooms = [
-                room
-                for room in self.rooms
-                if room.get("mapping_status") == "mapped"
-                and room.get("campus_id") == campus["id"]
-                and room.get("location_id") == place["id"]
-                and room.get("floor") is not None
-            ]
-        floors = sorted({int(room["floor"]) for room in linked_rooms})
-        if not floors and place and place.get("floor_count"):
-            floors = list(range(1, int(place["floor_count"]) + 1))
-        for floor in floors:
-            self.floor_combo.addItem(f"{floor}层", floor)
-        self.floor_combo.setEnabled(bool(floors))
-        self.floor_combo.blockSignals(False)
-        self._populate_rooms()
-
-    def _populate_rooms(self) -> None:
-        self.room_combo.clear()
-        place = self._selected_place()
-        campus = self._current_campus()
-        floor = self.floor_combo.currentData()
-        if place is not None and campus is not None and floor is not None:
-            linked_rooms = [
-                room
-                for room in self.rooms
-                if room.get("mapping_status") == "mapped"
-                and room.get("campus_id") == campus["id"]
-                and room.get("location_id") == place["id"]
-                and room.get("floor") == floor
-            ]
-            for room in linked_rooms:
-                self.room_combo.addItem(room["name"], room["name"])
-        has_rooms = self.room_combo.count() > 0
-        self.room_combo.setEnabled(has_rooms and self.room_catalog_radio.isChecked())
-        self.room_catalog_radio.setEnabled(has_rooms)
-        if not has_rooms and self.room_catalog_radio.isChecked():
-            self.room_manual_radio.setChecked(True)
-        self.manual_room.setEnabled(self.room_manual_radio.isChecked())
-        if self.floor_combo.isEnabled():
-            self.hint.setText("楼层和教室按地点目录联动；手动输入与目录选教室二选一。")
+            result = self.runtime.run(**self.query)
+        except Exception as exc:
+            LOGGER.exception("匹配运行失败")
+            self.failed.emit(str(exc))
         else:
-            self.hint.setText("该地点没有收录楼层/教室，可保留建筑地点或手动补充位置。")
-
-    def _toggle_room_mode(self, catalog_selected: bool) -> None:
-        self.room_combo.setEnabled(catalog_selected and self.room_combo.count() > 0)
-        self.manual_room.setEnabled(not catalog_selected)
-
-    def value(self) -> str:
-        campus = self._current_campus()
-        place = self._selected_place()
-        if campus is None or place is None:
-            return ""
-        place_name = place.get("display_name") or place["name"]
-        path = f"{campus['name']}{place_name}"
-        floor = self.floor_combo.currentData()
-        if floor is not None:
-            path += f"{floor}层"
-        if self.room_catalog_radio.isChecked() and self.room_combo.currentData():
-            path += _room_token(str(self.room_combo.currentData()))
-        elif self.room_manual_radio.isChecked() and self.manual_room.text().strip():
-            manual = self.manual_room.text().strip()
-            path += manual if manual.endswith(("室", "教室", "入口", "大厅")) else f"{manual}室"
-        return path
+            self.result_ready.emit(result)
 
 
 class MatchingWindow(QMainWindow):
-    def __init__(self, runtime: ValidationMatchingRuntime) -> None:
+    def __init__(self, runtime: ValidationMatchingRuntime, theme: PaperTheme) -> None:
         super().__init__()
         self.runtime = runtime
+        self.theme = theme
         self.worker: MatchWorker | None = None
-        self._result_by_id: dict[int, MatchCandidate] = {}
-        self.setWindowTitle("校园寻物通 · 多模态匹配验证")
-        self.resize(1480, 960)
-        self.setMinimumSize(1100, 720)
-
-        central = QWidget()
-        root_layout = QVBoxLayout(central)
-        heading = QLabel("校园失物招领 · AI 匹配验证")
-        heading.setStyleSheet("font-size: 22px; font-weight: 700;")
-        subtitle = QLabel(
-            f"已载入 {len(runtime.found_items)} 条拾得者模拟记录。"
-            "照片配对假设：_01 为失主图，_02 为拾得图。"
+        self._closing = False
+        self._candidates: tuple[MatchCandidate, ...] = ()
+        self._found = {found.id: found for found in runtime.found_items}
+        self._images = ImageProcessor(
+            allowed_formats=runtime.config.ai.allowed_image_formats,
+            max_size_mb=runtime.config.ai.max_image_size_mb,
         )
-        subtitle.setWordWrap(True)
-        root_layout.addWidget(heading)
-        root_layout.addWidget(subtitle)
+        self.setWindowTitle("校园寻物通")
+        self.resize(1240, 780)
+        self.setMinimumSize(780, 590)
 
-        model_state = (
-            "训练排序器已载入"
-            if runtime.trained_ranker_loaded
-            else "未找到训练排序器，将使用固定权重基线"
-        )
-        local_state = (
-            "Chinese-CLIP 权重可用" if runtime.local_model_available else "缺少 Chinese-CLIP 权重"
-        )
-        banner = QLabel(
-            f"{model_state} · {local_state}。时间/地点/描述中合成的数据会在结果中标明。"
-        )
-        banner.setWordWrap(True)
-        banner.setStyleSheet(
-            "padding: 8px 10px; border-radius: 6px; background: #eef5ff; color: #17436b;"
-        )
-        root_layout.addWidget(banner)
+        self.view_menu = self.menuBar().addMenu("视图(&V)")
+        self.dark_mode_action = self.view_menu.addAction("深色主题")
+        self.dark_mode_action.setCheckable(True)
+        self.dark_mode_action.toggled.connect(theme.apply)
+        help_menu = self.menuBar().addMenu("帮助(&H)")
+        technical_action = help_menu.addAction("技术信息")
+        technical_action.triggered.connect(self._show_technical_info)
 
-        splitter = QSplitter(Qt.Orientation.Horizontal)
-        root_layout.addWidget(splitter, 1)
-        splitter.addWidget(self._build_found_panel())
-        splitter.addWidget(self._build_owner_panel())
-        splitter.setSizes([350, 1080])
-        self.setCentralWidget(central)
+        self.archive_dock = QDockWidget("拾得档案", self)
+        self.archive_dock.setFeatures(QDockWidget.DockWidgetFeature.DockWidgetClosable)
+        self.archive_dock.setWidget(self._archive())
+        self.addDockWidget(Qt.DockWidgetArea.LeftDockWidgetArea, self.archive_dock)
+        self.archive_dock.hide()
+        self.archive_action = self.archive_dock.toggleViewAction()
+        self.view_menu.addAction(self.archive_action)
 
-        self.status_label = QLabel("准备就绪。失主文字必填；图文模式还需要上传一张失主图片。")
-        self.status_label.setWordWrap(True)
-        root_layout.addWidget(self.status_label)
+        workspace = QWidget()
+        workspace.setObjectName("workspace")
+        root = QVBoxLayout(workspace)
+        root.setContentsMargins(0, 0, 0, 0)
+        root.setSpacing(0)
+        root.addLayout(self._masthead())
+        root.addWidget(_rule())
+        self.split = QSplitter(Qt.Orientation.Horizontal)
+        self.split.setChildrenCollapsible(False)
+        self.split.setHandleWidth(1)
+        self.split.addWidget(self._query_page())
+        self.split.addWidget(self._results_page())
+        self.split.setSizes([400, 768])
+        root.addWidget(self.split, 1)
+        self.setCentralWidget(workspace)
+        self.statusBar().showMessage("就绪")
+        self.found_list.setCurrentRow(0)
 
-    def _build_found_panel(self) -> QWidget:
-        panel = QWidget()
-        layout = QVBoxLayout(panel)
-        title = QLabel(f"拾得者候选 · {len(self.runtime.found_items)} 条")
-        title.setStyleSheet("font-size: 16px; font-weight: 700;")
-        layout.addWidget(title)
-        notice = QLabel("所有候选均来自收集照片；文本、事件时间和地点为本地模拟生成。")
-        notice.setWordWrap(True)
-        layout.addWidget(notice)
+    def _masthead(self) -> QHBoxLayout:
+        row = QHBoxLayout()
+        row.setContentsMargins(LG, MD, LG, MD)
+        brand = QVBoxLayout()
+        brand.setSpacing(SM)
+        brand.addWidget(_label("校园寻物通", "title"))
+        brand.addWidget(_label("发布拾得信息，查找可能匹配的失物", "secondary"))
+        row.addLayout(brand)
+        row.addStretch()
+        self.publish_button = QPushButton("发布拾得信息")
+        self.publish_button.clicked.connect(self._open_publish_dialog)
+        row.addWidget(self.publish_button)
+        row.addSpacing(SM)
+        archive_button = QPushButton("拾得档案")
+        archive_button.clicked.connect(self.archive_action.trigger)
+        row.addWidget(archive_button)
+        return row
+
+    def _archive(self) -> QWidget:
+        archive = QWidget()
+        archive.setObjectName("archive")
+        archive.setMinimumWidth(190)
+        layout = QVBoxLayout(archive)
+        layout.setContentsMargins(LG, LG, LG, LG)
+        layout.setSpacing(MD)
+        self.archive_count = _label(
+            f"{len(self._found)} 条拾得记录 · 发布内容保存在本机", "secondary", wrap=True
+        )
+        self.archive_count.setFont(self.theme.numeric_font(13))
+        layout.addWidget(self.archive_count)
         self.found_list = QListWidget()
-        self.found_detail = QLabel("选择一条拾得记录查看输入内容。")
-        self.found_detail.setWordWrap(True)
-        self.found_preview = QLabel()
-        self.found_preview.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.found_preview.setMinimumHeight(170)
-        self.found_preview.setFrameShape(FRAME_STYLED_PANEL)
+        self.found_list.setObjectName("records")
+        self.found_list.setAccessibleName("拾得记录")
+        self.found_list.setFont(self.theme.numeric_font())
+        self.found_list.setTextElideMode(Qt.TextElideMode.ElideRight)
         for item in self.runtime.manifest["items"]:
-            row = QListWidgetItem(f"{item['id']} · {item['source_note']}")
+            row = QListWidgetItem(f"{item['id']}  ·  {item['source_note']}")
             row.setData(Qt.ItemDataRole.UserRole, int(item["record_id"]))
+            row.setToolTip(str(item["source_note"]))
             self.found_list.addItem(row)
         self.found_list.currentItemChanged.connect(self._show_found_item)
-        layout.addWidget(self.found_list, 1)
+        layout.addWidget(self.found_list, 2)
+        layout.addWidget(_rule())
+        self.found_preview = _label()
+        self.found_preview.setAccessibleName("拾得照片")
+        self.found_preview.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.found_preview.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed)
+        self.found_preview.setFixedHeight(128)
         layout.addWidget(self.found_preview)
-        layout.addWidget(self.found_detail)
-        return panel
+        self.found_details = _readonly("拾得记录详情")
+        self.found_details.setFont(self.theme.numeric_font())
+        layout.addWidget(self.found_details, 2)
+        return archive
 
-    def _build_owner_panel(self) -> QWidget:
-        panel = QWidget()
-        layout = QVBoxLayout(panel)
-        query_box = QGroupBox("失主输入")
-        query_layout = QVBoxLayout(query_box)
-        self.text_only_radio = QRadioButton("失主只输入文字")
-        self.image_text_radio = QRadioButton("失主输入图片 + 文字")
-        self.text_only_radio.setChecked(True)
-        self.input_mode_group = QButtonGroup(self)
-        self.input_mode_group.addButton(self.text_only_radio)
-        self.input_mode_group.addButton(self.image_text_radio)
-        mode_row = QHBoxLayout()
-        mode_row.addWidget(self.text_only_radio)
-        mode_row.addWidget(self.image_text_radio)
-        mode_row.addStretch(1)
-        query_layout.addLayout(mode_row)
+    def _query_page(self) -> QWidget:
+        self.query_form = QWidget()
+        self.query_form.setObjectName("sheet")
+        layout = QVBoxLayout(self.query_form)
+        layout.setContentsMargins(LG, LG, LG, LG)
+        layout.setSpacing(MD)
+        heading = QHBoxLayout()
+        heading.addWidget(_label("失物查询", "heading"), 1)
+        if self.runtime.bundled_samples:
+            sample = QPushButton("填入示例")
+            sample.clicked.connect(self._load_sample)
+            heading.addWidget(sample)
+        layout.addLayout(heading)
+        layout.addWidget(_rule())
+        self.description = QPlainTextEdit()
+        self.description.setAccessibleName("物品描述")
+        self.description.setPlaceholderText("例如：银色保温瓶，配黑色杯盖")
+        self.description.setFixedHeight(76)
+        description_label = _label("物品描述", "section")
+        description_label.setBuddy(self.description)
+        layout.addWidget(description_label)
+        layout.addWidget(self.description)
 
-        image_row = QHBoxLayout()
-        self.image_path = QLineEdit()
-        self.image_path.setReadOnly(True)
-        self.image_path.setPlaceholderText("图文模式下选择失主照片")
-        self.image_button = QPushButton("选择失主图片")
-        self.image_button.clicked.connect(self._choose_owner_image)
-        self.clear_image_button = QPushButton("清除")
-        self.clear_image_button.clicked.connect(self._clear_owner_image)
-        image_row.addWidget(self.image_path, 1)
-        image_row.addWidget(self.image_button)
-        image_row.addWidget(self.clear_image_button)
-        query_layout.addWidget(QLabel("失主图片（图文模式必填）"))
-        query_layout.addLayout(image_row)
-        self.owner_preview = QLabel("未选择失主图片")
-        self.owner_preview.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.owner_preview.setFixedHeight(90)
-        query_layout.addWidget(self.owner_preview)
+        photo_row = QHBoxLayout()
+        self.photo_path = QLineEdit()
+        self.photo_path.setAccessibleName("失主照片路径")
+        self.photo_path.setReadOnly(True)
+        self.photo_path.setPlaceholderText("未选择失主照片")
+        choose = QPushButton("选择照片")
+        choose.clicked.connect(self._choose_photo)
+        clear = QPushButton("清除")
+        clear.setEnabled(False)
+        clear.clicked.connect(self._clear_photo)
+        self.photo_path.textChanged.connect(lambda value: clear.setEnabled(bool(value)))
+        photo_row.addWidget(self.photo_path, 1)
+        photo_row.addWidget(choose)
+        photo_row.addWidget(clear)
+        layout.addLayout(photo_row)
+        self.owner_preview = _label()
+        self.owner_preview.setAccessibleName("失主照片预览")
+        self.owner_preview.setAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
+        self.owner_preview.hide()
+        layout.addWidget(self.owner_preview)
+        layout.addWidget(_label("描述和照片至少填写一项。", "secondary"))
+        layout.addWidget(_rule())
+        self.date = QDateTimeEdit()
+        self.date.setFont(self.theme.numeric_font())
+        self.date.setAccessibleName("遗失时间，中国标准时间")
+        self.date.setCalendarPopup(True)
+        self.date.setDisplayFormat("yyyy-MM-dd HH:mm")
+        self.date.setTimeZone(QTimeZone(8 * 3600))
+        self._set_date(datetime.now(LOCAL_TZ))
+        time_row = QHBoxLayout()
+        time_label = _label("遗失时间", "section")
+        time_label.setBuddy(self.date)
+        time_row.addWidget(time_label)
+        time_row.addWidget(self.date)
+        timezone_label = _label("UTC+8", "secondary")
+        timezone_label.setFont(self.theme.numeric_font(13))
+        time_row.addWidget(timezone_label)
+        time_row.addStretch()
+        layout.addLayout(time_row)
+        self.location = LocationPicker()
+        self.location.floor_combo.setFont(self.theme.numeric_font())
+        self.location.room_combo.setFont(self.theme.numeric_font())
+        layout.addWidget(self.location)
+        layout.addStretch()
+        scroll = QScrollArea()
+        scroll.setFrameShape(QFrame.Shape.NoFrame)
+        scroll.setWidgetResizable(True)
+        scroll.setWidget(self.query_form)
+        scroll.verticalScrollBar().setObjectName("queryScrollBar")
+        form_width = self.query_form.minimumSizeHint().width()
+        scrollbar_width = scroll.verticalScrollBar().sizeHint().width()
+        scroll.setMinimumWidth(form_width + scrollbar_width)
 
-        query_layout.addWidget(
-            QLabel("填写失主描述、遗失时间与地点。地点表单复用校区地图、楼层和教室目录。")
-        )
-        self.location_web = QWebEngineView()
-        self.location_web.setMinimumHeight(360)
-        self.location_web.loadFinished.connect(self._adapt_location_page)
-        self.location_web.load(QUrl.fromLocalFile(str(CATALOG_DIR / "location_picker_demo.html")))
-        query_layout.addWidget(self.location_web, 1)
+        page = QWidget()
+        page.setObjectName("sheet")
+        outer = QVBoxLayout(page)
+        outer.setContentsMargins(0, 0, 0, 0)
+        outer.setSpacing(0)
+        outer.addWidget(scroll, 1)
+        outer.addWidget(_rule())
+        actions = QHBoxLayout()
+        actions.setContentsMargins(LG, MD, LG, MD)
+        actions.addWidget(_label("查询仅在本机处理", "secondary"), 1)
         self.match_button = QPushButton("开始匹配")
-        self.match_button.setMinimumHeight(38)
+        self.match_button.setProperty("role", "primary")
+        self.match_button.setShortcut("Ctrl+Return")
+        self.match_button.setToolTip("开始匹配（Ctrl+Enter）")
         self.match_button.clicked.connect(self._run_matching)
-        query_layout.addWidget(self.match_button)
-        layout.addWidget(query_box)
+        actions.addWidget(self.match_button)
+        outer.addLayout(actions)
+        return page
 
-        results_box = QGroupBox("候选排序与逐项解释")
-        results_layout = QVBoxLayout(results_box)
+    def _results_page(self) -> QWidget:
+        page = QWidget()
+        page.setObjectName("sheet")
+        layout = QVBoxLayout(page)
+        layout.setContentsMargins(LG, LG, LG, LG)
+        layout.setSpacing(MD)
+        heading = QVBoxLayout()
+        heading.addWidget(_label("匹配结果", "heading"))
+        self.result_summary = _label(
+            "填写物品描述或选择照片，查找可能匹配的拾得记录。", "secondary", wrap=True
+        )
+        self.result_summary.setFont(self.theme.numeric_font(13))
+        heading.addWidget(self.result_summary)
         self.progress = QProgressBar()
-        self.progress.setRange(0, 1)
-        self.progress.setValue(0)
+        self.progress.setRange(0, 0)
         self.progress.setTextVisible(False)
+        self.progress.setAccessibleName("匹配进度")
         self.progress.hide()
-        results_layout.addWidget(self.progress)
-        self.results = QTableWidget(0, 10)
-        self.results.setHorizontalHeaderLabels(
-            [
-                "名次",
-                "记录",
-                "拾得描述",
-                "排序分",
-                "图→图",
-                "图→文",
-                "文→图",
-                "文→文",
-                "时间",
-                "地点",
-            ]
+        heading.addWidget(self.progress)
+        layout.addLayout(heading)
+
+        self.results = QListWidget()
+        self.results.setObjectName("candidateList")
+        self.results.setAccessibleName("匹配候选记录")
+        self.results.setSelectionMode(QListWidget.SelectionMode.SingleSelection)
+        self.results.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.results.setVerticalScrollMode(QListWidget.ScrollMode.ScrollPerPixel)
+        self.results.setSpacing(SM)
+        self.results.currentRowChanged.connect(self._show_candidate)
+        self.results.setMinimumHeight(224)
+        layout.addWidget(self.results, 1)
+
+        self.details_prompt = _label(
+            "点击一条候选记录，查看图文、时间和地点匹配依据。", "secondary"
         )
-        self.results.setEditTriggers(TABLE_NO_EDIT)
-        self.results.setSelectionBehavior(TABLE_SELECT_ROWS)
-        self.results.setSelectionMode(TABLE_SINGLE_SELECTION)
-        self.results.horizontalHeader().setStretchLastSection(True)
-        self.results.horizontalHeader().setMinimumSectionSize(54)
-        self.results.itemSelectionChanged.connect(self._show_candidate_detail)
-        results_layout.addWidget(self.results, 1)
+        self.details_prompt.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.details_prompt.setMinimumHeight(76)
+        layout.addWidget(self.details_prompt)
 
-        detail_box = QGroupBox("当前候选的匹配过程")
-        detail_layout = QHBoxLayout(detail_box)
-        self.candidate_preview = QLabel("运行匹配后选择候选查看")
-        self.candidate_preview.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.candidate_preview.setFixedSize(180, 150)
-        self.candidate_preview.setFrameShape(FRAME_STYLED_PANEL)
-        self.candidate_explanation = QTextEdit()
-        self.candidate_explanation.setReadOnly(True)
-        self.candidate_explanation.setMinimumHeight(150)
-        detail_layout.addWidget(self.candidate_preview)
-        detail_layout.addWidget(self.candidate_explanation, 1)
-        results_layout.addWidget(detail_box)
-        layout.addWidget(results_box, 1)
-        self.text_only_radio.toggled.connect(self._update_mode)
-        self._update_mode()
-        return panel
+        self.details_panel = QFrame()
+        self.details_panel.setObjectName("matchDetails")
+        evidence = QVBoxLayout(self.details_panel)
+        evidence.setContentsMargins(MD, MD, MD, MD)
+        evidence.setSpacing(SM)
+        evidence.addWidget(_label("匹配依据", "section"))
+        detail = QHBoxLayout()
+        self.candidate_photo = _label("候选照片", "secondary", wrap=True)
+        self.candidate_photo.setAccessibleName("候选照片")
+        self.candidate_photo.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.candidate_photo.setFixedSize(112, 104)
+        detail.addWidget(self.candidate_photo)
+        self.explanation = _readonly("候选匹配依据")
+        self.explanation.setFont(self.theme.numeric_font(13))
+        self.explanation.setMinimumHeight(112)
+        detail.addWidget(self.explanation, 1)
+        evidence.addLayout(detail, 1)
+        self.details_panel.hide()
+        layout.addWidget(self.details_panel)
+        return page
 
-    def _adapt_location_page(self, loaded: bool) -> None:
-        if not loaded:
-            self.status_label.setText("校区地图页面加载失败，请检查本地地点目录文件。")
-            return
-        script = """
-        (() => {
-          const heading = document.querySelector('header h1');
-          if (heading) heading.textContent = '失主信息与地点选择';
-          const lead = document.querySelector('header .lede');
-          if (lead) lead.textContent = '填写失主物品描述、遗失时间和地点。' +
-            '地图、楼层与教室选项复用校内地点目录；数据仅在本机处理。';
-          const section = document.querySelector('.section-title');
-          if (section) section.textContent = '01 失主查询信息';
-          const timeLabel = document.querySelector('label[for=\"foundTime\"]');
-          if (timeLabel) timeLabel.textContent = '遗失时间';
-          const locationLabel = document.querySelector('label[for=\"location\"]');
-          if (locationLabel) locationLabel.textContent = '遗失地点';
-          const button = document.getElementById('renderResult');
-          if (button) button.textContent = '更新失主查询信息';
-          return true;
-        })()
-        """
-        self.location_web.page().runJavaScript(script)
+    def _set_date(self, value: datetime) -> None:
+        self.date.setDate(QDate(value.year, value.month, value.day))
+        self.date.setTime(QTime(value.hour, value.minute))
 
-    def _update_mode(self) -> None:
-        image_mode = self.image_text_radio.isChecked()
-        self.image_button.setEnabled(image_mode)
-        self.clear_image_button.setEnabled(image_mode)
-        self.image_path.setEnabled(image_mode)
-        self.owner_preview.setEnabled(image_mode)
+    def _load_sample(self) -> None:
+        self._clear_photo()
+        self.description.setPlainText("银色保温壶，黑色杯盖")
+        self._set_date(datetime.fromisoformat(DEMO_QUERY_TIME))
+        self.location.campus_combo.setCurrentIndex(0)
+        self.location.select_place(DEMO_PLACE_ID)
+        self.location.floor_combo.setCurrentIndex(0)
+        self.location.room_combo.clearEditText()
+        self.description.setFocus()
 
-    def _choose_owner_image(self) -> None:
-        path, _selected_filter = QFileDialog.getOpenFileName(
-            self,
-            "选择失主照片",
-            str(resolve_workspace_path("材料收集")),
-            "图片 (*.jpg *.jpeg *.png *.webp)",
-        )
+    def _choose_photo(self) -> None:
+        formats = self.runtime.config.ai.allowed_image_formats
+        filters = " ".join(f"*.{ext.lstrip('.')}" for ext in formats)
+        path, _ = QFileDialog.getOpenFileName(self, "选择失主照片", "", f"图片 ({filters})")
         if not path:
             return
-        self.image_path.setText(path)
-        self._set_preview(self.owner_preview, path, "未选择失主图片", width=360, height=90)
-
-    def _clear_owner_image(self) -> None:
-        self.image_path.clear()
-        self.owner_preview.setPixmap(QPixmap())
-        self.owner_preview.setText("未选择失主图片")
-
-    @staticmethod
-    def _set_preview(label: QLabel, path: str, empty_text: str, *, width: int, height: int) -> None:
-        pixmap = QPixmap(path)
-        if pixmap.isNull():
-            label.setPixmap(QPixmap())
-            label.setText(empty_text)
+        try:
+            path = str(self._images.validate(path))
+        except AppError as exc:
+            QMessageBox.warning(self, "无法使用照片", str(exc))
             return
-        label.setText("")
-        label.setPixmap(
-            pixmap.scaled(
-                width,
-                height,
-                Qt.AspectRatioMode.KeepAspectRatio,
-                Qt.TransformationMode.SmoothTransformation,
-            )
-        )
+        if _preview(self.owner_preview, path, QSize(196, 92)):
+            self.photo_path.setText(path)
+            self.owner_preview.show()
+        else:
+            self._clear_photo()
+            QMessageBox.warning(self, "无法使用照片", "无法解码所选照片。")
+
+    def _clear_photo(self) -> None:
+        self.photo_path.clear()
+        self.owner_preview.clear()
+        self.owner_preview.hide()
 
     def _show_found_item(
-        self, current: QListWidgetItem | None, _previous: QListWidgetItem | None
+        self, item: QListWidgetItem | None, _previous: QListWidgetItem | None
     ) -> None:
-        if current is None:
+        if item is not None:
+            found = self._found[item.data(Qt.ItemDataRole.UserRole)]
+            _preview(self.found_preview, found.image_paths[0], QSize(156, 128))
+            self.found_details.setPlainText(_found_details(found))
+
+    def _open_publish_dialog(self) -> None:
+        dialog = FoundRecordPublishDialog(self.runtime, self._images, self.theme, self)
+        if dialog.exec() != QDialog.DialogCode.Accepted or dialog.created_item is None:
             return
-        item_id = int(current.data(Qt.ItemDataRole.UserRole))
-        item = self.runtime.items_by_id[item_id]
-        image_path = str(resolve_workspace_path(item["found_image_path"]))
-        self._set_preview(self.found_preview, image_path, "拾得图片无法显示", width=300, height=170)
-        self.found_detail.setText(
-            f"拾得者描述：{item['found_text']}\n"
-            f"模拟拾得时间：{item['found_at']}\n"
-            f"模拟拾得地点：{item['found_location']}\n"
-            f"图片：{Path(image_path).name}"
+        self._append_published_item(dialog.created_item)
+
+    def _append_published_item(self, found: FoundItem) -> None:
+        self._found[found.id] = found
+        metadata = self.runtime.items_by_id[found.id]
+        row = QListWidgetItem(f"{metadata['id']}  ·  {found.title}")
+        row.setData(Qt.ItemDataRole.UserRole, found.id)
+        row.setToolTip(found.raw_description)
+        self.found_list.addItem(row)
+        self.archive_count.setText(
+            f"{self.found_list.count()} 条拾得记录 · 发布内容保存在本机"
         )
+        self.found_list.setCurrentItem(row)
+        self.statusBar().showMessage("拾得信息已发布，可以开始查找。", 5000)
 
     def _run_matching(self) -> None:
-        image_path = self.image_path.text().strip() if self.image_text_radio.isChecked() else None
-        if self.image_text_radio.isChecked() and not image_path:
-            QMessageBox.warning(self, "缺少失主图片", "图文模式需要选择一张失主图片。")
+        if self.worker is not None:
             return
-        if image_path and not Path(image_path).is_file():
-            QMessageBox.warning(self, "图片无效", "所选失主图片不存在，请重新选择。")
+        raw_text = self.description.toPlainText().strip()
+        image_path = self.photo_path.text() or None
+        location = self.location.value()
+        if not raw_text and not image_path:
+            QMessageBox.warning(self, "缺少查询内容", "填写物品描述或选择一张照片。")
+            self.description.setFocus()
             return
-        self.status_label.setText("正在读取地图表单中的失主描述、时间和地点。")
-        script = """
-        (() => {
-          const button = document.getElementById('renderResult');
-          if (button) button.click();
-          try {
-            const record = JSON.parse(document.getElementById('recordOutput').textContent);
-            record.record_type = 'lost';
-            return JSON.stringify(record);
-          } catch (error) {
-            return JSON.stringify({error: String(error)});
-          }
-        })()
-        """
-        self.location_web.page().runJavaScript(script, self._start_matching_from_record)
-
-    def _start_matching_from_record(self, payload: str | None) -> None:
-        try:
-            record = json.loads(payload or "{}")
-        except json.JSONDecodeError:
-            record = {}
-        if record.get("error"):
-            QMessageBox.warning(self, "失主信息无效", str(record["error"]))
+        if not location:
+            QMessageBox.warning(self, "缺少遗失地点", "请选择校区内的建筑或地点。")
+            self.location.place_combo.setFocus()
             return
-        raw_text = str(record.get("item_description") or "").strip()
-        if not raw_text:
-            QMessageBox.warning(self, "缺少失主描述", "请在地图表单中填写物品描述。")
-            return
-        campus = record.get("campus") or {}
-        place = record.get("location") or {}
-        if not campus.get("name") or not place.get("display_name"):
-            QMessageBox.warning(self, "缺少失主地点", "请在地图上选择校区和建筑/地点。")
-            return
-        time_text = str(record.get("found_at_local") or "")
-        if not time_text:
-            QMessageBox.warning(self, "缺少遗失时间", "请在地图表单中选择遗失时间。")
-            return
-        try:
-            lost_at = datetime.fromisoformat(time_text)
-        except ValueError:
-            QMessageBox.warning(self, "遗失时间无效", "无法解析地图表单中的遗失时间。")
-            return
-        lost_at = (
-            lost_at.replace(tzinfo=LOCAL_TZ)
-            if lost_at.tzinfo is None
-            else lost_at.astimezone(LOCAL_TZ)
-        )
-        location_parts = [str(campus["name"]), str(place["display_name"])]
-        floor = record.get("floor")
-        if floor is not None:
-            location_parts.append(f"{floor}层")
-        room = str(record.get("room_or_classroom") or "").strip()
-        if room:
-            location_parts.append(_room_token(room))
-        location = "".join(location_parts)
-        image_path = self.image_path.text().strip() if self.image_text_radio.isChecked() else None
-        self._launch_worker(raw_text, image_path, lost_at, location)
-
-    def _launch_worker(
-        self,
-        raw_text: str,
-        image_path: str | None,
-        lost_at: datetime,
-        location: str,
-    ) -> None:
+        if image_path:
+            try:
+                self._images.validate(image_path)
+            except AppError as exc:
+                QMessageBox.warning(self, "无法使用照片", str(exc))
+                return
+        lost_at = self.date.dateTime().toPython().replace(tzinfo=LOCAL_TZ)
+        self.results.clear()
+        self._candidates = ()
+        self._clear_candidate_details()
         self.match_button.setEnabled(False)
-        self.progress.setRange(0, 0)
+        self.query_form.setEnabled(False)
+        self.result_summary.setText("正在查找可能匹配的拾得记录。")
         self.progress.show()
-        self.status_label.setText("正在提取特征并计算候选排序；首次运行需要加载本地 Chinese-CLIP。")
-        self.candidate_explanation.clear()
-        self.candidate_preview.setText("匹配中…")
-        self.worker = MatchWorker(
+        self.statusBar().showMessage("匹配中")
+        worker = MatchWorker(
             self.runtime,
-            raw_text=raw_text,
-            image_path=image_path,
-            lost_at=lost_at,
-            location=location,
+            dict(raw_text=raw_text, image_path=image_path, lost_at=lost_at, location=location),
+            self,
         )
-        self.worker.result_ready.connect(self._show_result)
-        self.worker.failed.connect(self._show_error)
-        self.worker.finished.connect(self._worker_finished)
-        self.worker.start()
+        self.worker = worker
+        worker.result_ready.connect(self._show_result)
+        worker.failed.connect(self._show_error)
+        worker.finished.connect(self._worker_finished)
+        worker.start()
 
     def _worker_finished(self) -> None:
+        if self.worker is not None:
+            self.worker.deleteLater()
+        self.worker = None
+        if self._closing:
+            self.close()
+            return
+        self.query_form.setEnabled(True)
         self.match_button.setEnabled(True)
-        self.progress.setRange(0, 1)
-        self.progress.setValue(0)
         self.progress.hide()
 
+    def closeEvent(self, event: QCloseEvent) -> None:
+        if self.worker is not None:
+            self._closing = True
+            self.statusBar().showMessage("当前匹配结束后关闭窗口")
+            event.ignore()
+        else:
+            super().closeEvent(event)
+
     def _show_error(self, message: str) -> None:
-        self.status_label.setText("匹配失败。")
-        QMessageBox.critical(self, "匹配失败", message)
+        self.result_summary.setText(f"匹配失败。{message}")
+        self._clear_candidate_details()
+        self.statusBar().showMessage("匹配失败")
 
     def _show_result(self, result: MatchResult) -> None:
-        self.results.setRowCount(0)
-        self._result_by_id.clear()
-        for rank, candidate in enumerate(result.candidates, start=1):
-            found = next(
-                item for item in self.runtime.found_items if item.id == candidate.found_item_id
+        self._candidates = result.candidates
+        self.results.clear()
+        self._clear_candidate_details()
+        for row, candidate in enumerate(self._candidates):
+            found = self._found[candidate.found_item_id]
+            list_item = QListWidgetItem(
+                f"第 {row + 1} 名，{found.title}，{found.location or '地点未填写'}"
             )
-            self._result_by_id[candidate.found_item_id] = candidate
-            modality_scores = dict(candidate.breakdown.modality_scores)
-            values = [
-                str(rank),
-                f"OBJ{candidate.found_item_id - 1000:03d}",
-                found.title,
-                f"{candidate.final_score:.3f}",
-                *[
-                    f"{modality_scores[name]:.3f}" if name in modality_scores else "—"
-                    for name in MODALITY_NAMES
-                ],
-                (
-                    f"{candidate.breakdown.time_score:.3f}"
-                    if candidate.breakdown.time_score is not None
-                    else "—"
-                ),
-                (
-                    f"{candidate.breakdown.location_score:.3f}"
-                    if candidate.breakdown.location_score is not None
-                    else "—"
-                ),
-            ]
-            row = self.results.rowCount()
-            self.results.insertRow(row)
-            for column, value in enumerate(values):
-                cell = QTableWidgetItem(value)
-                cell.setData(Qt.ItemDataRole.UserRole, candidate.found_item_id)
-                if column == 2:
-                    cell.setToolTip(found.raw_description)
-                self.results.setItem(row, column, cell)
-        self.results.resizeColumnsToContents()
-        if self.results.rowCount():
-            self.results.selectRow(0)
-        mode = "失主图文" if self.image_text_radio.isChecked() else "失主纯文字"
-        expected_state = (
-            "训练排序器"
-            if self.runtime.trained_ranker_loaded
-            else "固定权重基线（先运行训练脚本以启用训练排序器）"
+            list_item.setData(Qt.ItemDataRole.UserRole, candidate.found_item_id)
+            list_item.setToolTip(f"{found.raw_description}")
+            list_item.setSizeHint(QSize(360, 116))
+            self.results.addItem(list_item)
+            self.results.setItemWidget(list_item, self._candidate_card(row + 1, candidate))
+        summary = (
+            f"找到 {len(self._candidates)} 条可能匹配的拾得记录，点击查看详情。"
+            if self._candidates
+            else "暂时没有找到符合条件的记录，可以调整描述、时间或地点后再试。"
         )
-        warning_text = "；".join(result.warnings) if result.warnings else ""
-        self.status_label.setText(
-            f"{mode}匹配完成：排序 {len(result.candidates)} 条拾得候选，"
-            f"使用{expected_state}。所有综合分仅用于排序，不是匹配概率。"
-            + (f" 警告：{warning_text}" if warning_text else "")
+        if result.warnings:
+            summary += "\n" + "\n".join(result.warnings)
+        self.result_summary.setText(summary)
+        self.statusBar().showMessage("查找完成")
+
+    def _show_candidate(self, row: int) -> None:
+        if not 0 <= row < len(self._candidates):
+            self._clear_candidate_details()
+            return
+        for index in range(self.results.count()):
+            card = self.results.itemWidget(self.results.item(index))
+            if card is not None:
+                card.setProperty("selected", index == row)
+                card.style().unpolish(card)
+                card.style().polish(card)
+                card.update()
+        candidate = self._candidates[row]
+        found = self._found[candidate.found_item_id]
+        self.details_prompt.hide()
+        _preview(self.candidate_photo, found.image_paths[0], QSize(130, 118))
+        lines = [f"排序分  {candidate.final_score:.4f}", *candidate.explanation]
+        self.explanation.setPlainText("\n".join(lines))
+        self.details_panel.show()
+
+    def _clear_candidate_details(self) -> None:
+        self.results.clearSelection()
+        self.candidate_photo.clear()
+        self.explanation.clear()
+        self.details_panel.hide()
+        self.details_prompt.show()
+
+    def _show_technical_info(self) -> None:
+        model_state = (
+            "Chinese-CLIP RN50 权重已就绪"
+            if self.runtime.local_model_available
+            else "未检测到 Chinese-CLIP 权重，将使用可用的结构化评分"
+        )
+        ranker_state = (
+            "已加载训练后的模态融合排序器"
+            if self.runtime.trained_ranker_loaded
+            else "使用配置中的固定融合权重"
+        )
+        QMessageBox.information(
+            self,
+            "技术信息",
+            f"模型：{model_state}\n排序器：{ranker_state}\n"
+            f"候选记录：{len(self.runtime.found_items)} 条\n匹配过程在本机运行。",
         )
 
-    def _show_candidate_detail(self) -> None:
-        selected = self.results.selectedItems()
-        if not selected:
-            return
-        candidate_id = int(selected[0].data(Qt.ItemDataRole.UserRole))
-        candidate = self._result_by_id.get(candidate_id)
-        found = next((item for item in self.runtime.found_items if item.id == candidate_id), None)
-        if candidate is None or found is None:
-            return
-        found_meta = self.runtime.items_by_id[candidate_id]
-        self._set_preview(
-            self.candidate_preview,
-            found.image_paths[0],
-            "拾得图片无法显示",
-            width=180,
-            height=150,
+    def _candidate_card(self, rank: int, candidate: MatchCandidate) -> QFrame:
+        found = self._found[candidate.found_item_id]
+        card = QFrame()
+        card.setObjectName("candidateCard")
+        card.setProperty("selected", False)
+        card.setMinimumHeight(112)
+        card.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
+        found_time = (
+            found.found_at.astimezone(LOCAL_TZ).strftime("%Y-%m-%d %H:%M")
+            if found.found_at
+            else "时间未填写"
         )
-        mode_note = (
-            "训练排序器已载入" if self.runtime.trained_ranker_loaded else "当前使用固定权重基线"
+        card.setAccessibleName(
+            f"第 {rank} 名，{found.title}，拾得时间 {found_time}，"
+            f"拾得地点 {found.location or '未填写'}"
         )
-        lines = [
-            f"候选：{found.title}（OBJ{candidate_id - 1000:03d}）",
-            f"拾得描述：{found.raw_description}",
-            f"拾得时间（模拟）：{found.found_at.isoformat() if found.found_at else '无'}",
-            f"拾得地点（模拟）：{found.location or '无'}",
-            f"排序方式：{mode_note}",
-            f"最终排序分：{candidate.final_score:.4f}（不是匹配概率）",
-            "",
-            "分项与决策过程：",
-            *[f"• {reason}" for reason in candidate.explanation],
-            "",
-            "失主和拾得时间、地点以及描述均为本地模拟生成；问卷提交时间没有参与匹配。",
-            f"来源行：{found_meta['source_row']}；拾得图：{Path(found.image_paths[0]).name}",
-        ]
-        self.candidate_explanation.setPlainText("\n".join(lines))
+
+        row = QHBoxLayout(card)
+        row.setContentsMargins(MD, SM, MD, SM)
+        row.setSpacing(MD)
+
+        rank_box = QVBoxLayout()
+        rank_box.setSpacing(0)
+        rank_label = _label(f"{rank:02d}", "candidate-rank")
+        rank_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        rank_label.setFont(self.theme.numeric_font(20))
+        rank_box.addWidget(rank_label)
+        rank_caption = _label("名次", "secondary")
+        rank_caption.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        rank_box.addWidget(rank_caption)
+        rank_box.addStretch()
+        row.addLayout(rank_box)
+
+        photo = _label("无照片", "secondary", wrap=True)
+        photo.setAccessibleName(f"{found.title}照片")
+        photo.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        photo.setFixedSize(78, 78)
+        if found.image_paths:
+            _preview(photo, found.image_paths[0], QSize(78, 78))
+        row.addWidget(photo)
+
+        content = QVBoxLayout()
+        content.setSpacing(4)
+        title = _label(found.title, "candidate-title", wrap=True)
+        title.setObjectName("candidateTitle")
+        title.setFont(self.theme.numeric_font(16))
+        content.addWidget(title)
+        description = " ".join(found.raw_description.split())
+        if len(description) > 76:
+            description = description[:73] + "…"
+        content.addWidget(_label(description, "secondary", wrap=True))
+        location = found.location or "地点未填写"
+        metadata = _label(
+            f"拾得时间  {found_time}     拾得地点  {location}",
+            "secondary",
+            wrap=True,
+        )
+        metadata.setToolTip(location)
+        content.addWidget(metadata)
+        row.addLayout(content, 1)
+        return card
 
 
 def run_pyside_app(config: AppConfig) -> int:
-    prepare_webengine_application()
     app = QApplication.instance() or QApplication([])
+    app.setApplicationName("校园寻物通")
+    theme = PaperTheme(app)
+    theme.apply()
     try:
-        runtime = ValidationMatchingRuntime(config=config)
-    except Exception as exc:
-        QMessageBox.critical(None, "验证界面启动失败", str(exc))
+        runtime = ValidationMatchingRuntime(
+            config=config, bundled_samples=not DEFAULT_MANIFEST.exists()
+        )
+        window = MatchingWindow(runtime, theme)
+    except (AppError, OSError, ValueError, KeyError, TypeError) as exc:
+        LOGGER.exception("桌面工作台启动失败")
+        QMessageBox.critical(None, "启动失败", str(exc))
         return 2
-    window = MatchingWindow(runtime)
     window.show()
-    return run_application(app)
-
-
-__all__ = ["MatchingWindow", "run_pyside_app"]
+    return int(app.exec())

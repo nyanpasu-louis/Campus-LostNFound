@@ -28,11 +28,42 @@ from app.models.matching import MatchQuery, MatchResult
 from app.models.user import User
 from app.services.matching_service import MatchingService
 from app.services.permission_service import PermissionService
+from app.storage.local_validation_store import LocalFoundRecord, LocalValidationStore
 
 WORKSPACE_ROOT = PROJECT_ROOT.parent
 DEFAULT_MANIFEST = PROJECT_ROOT / "data" / "local_validation" / "collected_items.json"
 DEFAULT_FUSION_MODEL = PROJECT_ROOT / "data" / "models" / "modality_fusion.json"
 DEFAULT_LOCAL_WEIGHTS = DEFAULT_WORKSPACE_CLIP_WEIGHTS
+DEMO_QUERY_TIME = "2026-11-26T14:00:00+08:00"
+DEMO_PLACE_ID = "way/399008979"
+
+
+def _bundled_manifest() -> dict[str, Any]:
+    photos = PROJECT_ROOT / "tests" / "fixtures" / "matching"
+    return {
+        "items": [
+            {
+                "id": f"样本 {number:02d}",
+                "record_id": number,
+                "source_note": title,
+                "found_text": description,
+                "found_at": found_at,
+                "found_location": location,
+                "found_image_path": str(photos / photo),
+            }
+            for number, (title, description, photo, found_at, location) in enumerate(
+                (
+                    ("银色保温瓶", "银色不锈钢保温瓶，配黑色杯盖", "thermos.jpg",
+                     "2026-11-26T14:30:00+08:00", "西土城路校区教一楼"),
+                    ("黑色雨伞", "黑色长柄雨伞", "umbrella.jpg",
+                     "2026-11-27T15:00:00+08:00", "沙河校区公共教学楼"),
+                    ("练习本", "一叠学生练习本", "exercise_books.jpg",
+                     "2026-11-26T17:10:00+08:00", "西土城路校区南区教学楼"),
+                ),
+                start=1,
+            )
+        ],
+    }
 
 
 def resolve_workspace_path(value: str | Path) -> Path:
@@ -70,14 +101,19 @@ class ValidationMatchingRuntime:
         config: AppConfig | None = None,
         manifest_path: Path = DEFAULT_MANIFEST,
         fusion_model_path: Path = DEFAULT_FUSION_MODEL,
+        bundled_samples: bool = False,
     ) -> None:
-        self.manifest_path = manifest_path.expanduser().resolve()
-        if not self.manifest_path.is_file():
+        self.bundled_samples = bundled_samples
+        self.manifest_path = None if bundled_samples else manifest_path.expanduser().resolve()
+        if bundled_samples:
+            self.manifest = _bundled_manifest()
+        elif self.manifest_path is not None and self.manifest_path.is_file():
+            self.manifest = json.loads(self.manifest_path.read_text(encoding="utf-8"))
+        else:
             raise FileNotFoundError(
                 f"缺少本地验证数据：{self.manifest_path}\n"
                 "先运行 scripts/prepare_collected_dataset.py。"
             )
-        self.manifest: dict[str, Any] = json.loads(self.manifest_path.read_text(encoding="utf-8"))
         if not self.manifest.get("items"):
             raise ValueError(f"验证数据为空：{self.manifest_path}")
 
@@ -92,7 +128,24 @@ class ValidationMatchingRuntime:
             )
         self.paths = self.config.resolved_paths(PROJECT_ROOT)
         self.paths.ensure_directories()
+        validation_data_dir = self.paths.data_dir / "local_validation"
+        self.store = LocalValidationStore(
+            validation_data_dir / "prototype_found_items.db",
+            validation_data_dir / "images",
+            allowed_formats=self.config.ai.allowed_image_formats,
+            max_size_mb=self.config.ai.max_image_size_mb,
+        )
+        seed_items = [
+            {
+                **item,
+                "found_image_path": str(resolve_workspace_path(item["found_image_path"])),
+            }
+            for item in self.manifest["items"]
+        ]
+        stored_records = self.store.seed_if_empty(seed_items)
+        self.manifest = {"items": [self._manifest_item(record) for record in stored_records]}
         self.model_manager = ChineseClipModelManager(self.config.ai, self.paths)
+        cache_name = "bundled_samples" if bundled_samples else "local_validation"
         self.image_extractor = ImageFeatureExtractor(
             self.model_manager,
             ImageProcessor(
@@ -100,7 +153,7 @@ class ValidationMatchingRuntime:
                 max_size_mb=self.config.ai.max_image_size_mb,
             ),
             FeatureCache(
-                self.paths.features_dir / "local_validation",
+                self.paths.features_dir / cache_name,
                 model_name=self.config.ai.model_name,
             )
             if self.config.ai.feature_cache_enabled
@@ -117,7 +170,7 @@ class ValidationMatchingRuntime:
         found_items = []
         for item in self.manifest["items"]:
             item_id = int(item["record_id"])
-            found_path = resolve_workspace_path(item["found_image_path"])
+            found_path = Path(item["found_image_path"]).resolve()
             if not found_path.is_file():
                 raise FileNotFoundError(f"拾得者图片不存在：{found_path}")
             found_item = FoundItem(
@@ -135,7 +188,7 @@ class ValidationMatchingRuntime:
         self.found_items = found_items
         matching_config = replace(
             self.config.matching,
-            candidate_limit=max(self.config.matching.candidate_limit, len(found_items)),
+            candidate_limit=max(200, self.config.matching.candidate_limit, len(found_items)),
         )
         self.service = MatchingService(
             permissions=PermissionService(),
@@ -159,6 +212,50 @@ class ValidationMatchingRuntime:
             password_hash="local-validation-only",
             display_name="模拟失主",
         )
+
+    @staticmethod
+    def _manifest_item(record: LocalFoundRecord) -> dict[str, Any]:
+        return {
+            "id": record.display_id,
+            "record_id": record.id,
+            "source_note": record.title,
+            "found_text": record.description,
+            "found_at": record.found_at.isoformat(),
+            "found_location": record.location,
+            "found_image_path": str(record.image_path),
+        }
+
+    def publish_found_item(
+        self,
+        *,
+        title: str,
+        description: str,
+        image_path: str | Path,
+        found_at: datetime,
+        location: str,
+    ) -> FoundItem:
+        """Persist a found record and add it to the live matching candidate pool."""
+        stored = self.store.add_record(
+            title=title,
+            description=description,
+            image_path=image_path,
+            found_at=found_at,
+            location=location,
+        )
+        found = FoundItem(
+            id=stored.id,
+            finder_id=2,
+            title=stored.title,
+            raw_description=stored.description,
+            location=stored.location,
+            found_at=stored.found_at,
+            image_paths=(str(stored.image_path),),
+        )
+        manifest_item = self._manifest_item(stored)
+        self.found_items.append(found)
+        self.items_by_id[stored.id] = manifest_item
+        self.manifest["items"].append(manifest_item)
+        return found
 
     @property
     def trained_ranker_loaded(self) -> bool:

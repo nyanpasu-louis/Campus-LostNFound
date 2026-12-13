@@ -15640,16 +15640,6 @@
           ]
         },
         {
-          "id": "node/7426396546",
-          "name": "便利蜂",
-          "category": "service",
-          "kind": "point",
-          "position": [
-            -240.43,
-            348.81
-          ]
-        },
-        {
           "id": "way/399008981",
           "name": "财务处",
           "category": "service",

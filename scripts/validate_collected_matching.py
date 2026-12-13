@@ -48,6 +48,10 @@ def main() -> int:
     if not items:
         raise ValueError(f"数据清单中不存在物品：{args.item_id}")
     runtime = ValidationMatchingRuntime(manifest_path=manifest_path)
+    runtime_ids_by_display_id = {
+        str(record["id"]): int(record["record_id"])
+        for record_id, record in runtime.items_by_id.items()
+    }
     report: dict[str, Any] = {
         "evaluated_at": datetime.now().astimezone().isoformat(timespec="seconds"),
         "ranker_loaded": runtime.trained_ranker_loaded,
@@ -56,6 +60,9 @@ def main() -> int:
         "cases": [],
     }
     for item in items:
+        target_record_id = runtime_ids_by_display_id.get(str(item["id"]))
+        if target_record_id is None:
+            raise ValueError(f"拾得档案中不存在样本：{item['id']}")
         owner_time = datetime.fromisoformat(item["owner_at"])
         owner_image = str(resolve_workspace_path(item["owner_image_path"]))
         for scenario, image_path in (("失主纯文字", None), ("失主图文", owner_image)):
@@ -71,7 +78,7 @@ def main() -> int:
                 (
                     rank
                     for rank, candidate in enumerate(result.candidates, start=1)
-                    if candidate.found_item_id == item["record_id"]
+                    if candidate.found_item_id == target_record_id
                 ),
                 None,
             )
@@ -80,13 +87,13 @@ def main() -> int:
                 (
                     candidate
                     for candidate in result.candidates
-                    if candidate.found_item_id == item["record_id"]
+                    if candidate.found_item_id == target_record_id
                 ),
                 None,
             )
             top_candidates = [
                 {
-                    "id": f"OBJ{candidate.found_item_id - 1000:03d}",
+                    "id": str(runtime.items_by_id[candidate.found_item_id]["id"]),
                     "source_note": runtime.items_by_id[candidate.found_item_id]["source_note"],
                     "score": candidate.final_score,
                     "modalities": dict(candidate.breakdown.modality_scores),
@@ -100,14 +107,18 @@ def main() -> int:
                 "item_id": item["id"],
                 "source_note": item["source_note"],
                 "scenario": scenario,
-                "top1_id": (f"OBJ{top.found_item_id - 1000:03d}" if top is not None else None),
+                "top1_id": (
+                    str(runtime.items_by_id[top.found_item_id]["id"])
+                    if top is not None
+                    else None
+                ),
                 "target_rank": target_rank,
                 "target_score": target.final_score if target is not None else None,
                 "target_modalities": (
                     dict(target.breakdown.modality_scores) if target is not None else {}
                 ),
                 "target_explanation": list(target.explanation) if target is not None else [],
-                "top1_correct": bool(top and top.found_item_id == item["record_id"]),
+                "top1_correct": bool(top and top.found_item_id == target_record_id),
                 "top1_score": top.final_score if top is not None else None,
                 "top1_modalities": dict(top.breakdown.modality_scores) if top is not None else {},
                 "top1_explanation": list(top.explanation) if top is not None else [],

@@ -1,0 +1,99 @@
+{
+  "candidate_count": 3,
+  "published_record": {
+    "id": "NEW-77BF558233",
+    "title": "银色保温瓶",
+    "image_copied_to_local_store": true,
+    "available_after_restart": true
+  },
+  "model": "Chinese-CLIP RN50",
+  "trained_modality_ranker_loaded": true,
+  "scenarios": {
+    "失主纯文字": {
+      "rank": 1,
+      "top1_id": 3,
+      "target_id": 3,
+      "target_title": "银色保温瓶",
+      "target_score": 0.964668,
+      "modalities": {
+        "text_to_image": 0.612352,
+        "text_to_text": 1.0
+      },
+      "top3": [
+        {
+          "rank": 1,
+          "title": "银色保温瓶",
+          "score": 0.964668
+        },
+        {
+          "rank": 2,
+          "title": "黑色长柄雨伞",
+          "score": 0.47344
+        },
+        {
+          "rank": 3,
+          "title": "练习本",
+          "score": 0.215079
+        }
+      ]
+    },
+    "失主纯图片": {
+      "rank": 1,
+      "top1_id": 3,
+      "target_id": 3,
+      "target_title": "银色保温瓶",
+      "target_score": 0.317647,
+      "modalities": {
+        "image_to_image": 1.0,
+        "image_to_text": 0.612352
+      },
+      "top3": [
+        {
+          "rank": 1,
+          "title": "银色保温瓶",
+          "score": 0.317647
+        },
+        {
+          "rank": 2,
+          "title": "练习本",
+          "score": 0.209401
+        },
+        {
+          "rank": 3,
+          "title": "黑色长柄雨伞",
+          "score": 0.174895
+        }
+      ]
+    },
+    "失主图文": {
+      "rank": 1,
+      "top1_id": 3,
+      "target_id": 3,
+      "target_title": "银色保温瓶",
+      "target_score": 0.964682,
+      "modalities": {
+        "image_to_image": 1.0,
+        "image_to_text": 0.612352,
+        "text_to_image": 0.612352,
+        "text_to_text": 1.0
+      },
+      "top3": [
+        {
+          "rank": 1,
+          "title": "银色保温瓶",
+          "score": 0.964682
+        },
+        {
+          "rank": 2,
+          "title": "黑色长柄雨伞",
+          "score": 0.540926
+        },
+        {
+          "rank": 3,
+          "title": "练习本",
+          "score": 0.217848
+        }
+      ]
+    }
+  }
+}

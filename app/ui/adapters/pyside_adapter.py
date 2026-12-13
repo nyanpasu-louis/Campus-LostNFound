@@ -1,4 +1,4 @@
-"""PySide6 适配器骨架。
+"""PySide6 桌面应用适配器。
 
 仅在选择 PySide6 方案时安装依赖（``pip install -e ".[pyside6]"``）。
 """
@@ -15,7 +15,7 @@ class PySide6Adapter(BaseUIAdapter):
     framework_name = "pyside6"
 
     def run(self) -> int:
-        """启动本地匹配验证桌面界面。"""
+        """启动校园寻物通桌面工作台。"""
         try:
             from app.ui.pyside_app import run_pyside_app
         except ModuleNotFoundError as exc:
