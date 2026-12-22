@@ -58,6 +58,7 @@ echo [Setup] Checking desktop dependencies...
 if errorlevel 1 goto :failed
 
 if /i "%~1"=="--help" goto :launch
+if /i "%~1"=="--demo" goto :launch
 if /i "%~1"=="-h" goto :launch
 set "STEP=checking for local model weights"
 "%APP_PY%" -c "import sys; from main import parse_args; from app.core.config import load_config; from app.core.paths import DEFAULT_WORKSPACE_CLIP_WEIGHTS, iter_model_weight_files; config = load_config(parse_args(sys.argv[1:]).config); sys.exit(10 if iter_model_weight_files(config.resolved_model_dir()) or DEFAULT_WORKSPACE_CLIP_WEIGHTS.is_file() else 0)" %*

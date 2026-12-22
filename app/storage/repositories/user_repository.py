@@ -1,43 +1,112 @@
-"""用户数据仓储。"""
+"""SQLite 用户仓储。"""
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+import sqlite3
+from dataclasses import replace
 
+from app.core.exceptions import ConflictError, StorageError
 from app.models.user import User
+from app.storage.database import Database
+from app.utils.time_utils import parse_iso, to_iso, utc_now
 
-if TYPE_CHECKING:  # pragma: no cover - 仅用于类型检查
-    from app.storage.database import Database
+
+def _user(row: sqlite3.Row) -> User:
+    return User(
+        id=row["id"],
+        username=row["username"],
+        display_name=row["display_name"],
+        password_hash=row["password_hash"],
+        role=row["role"],
+        is_active=bool(row["is_active"]),
+        created_at=parse_iso(row["created_at"]),
+        updated_at=parse_iso(row["updated_at"]),
+    )
 
 
 class UserRepository:
-    """用户表的读写接口骨架。"""
-
     def __init__(self, database: Database) -> None:
         self._database = database
 
-    def add(self, user: User) -> User:
-        """新增用户并返回带数据库主键的实例。
+    def has_admin(self) -> bool:
+        return (
+            self._database.query_one("SELECT 1 FROM users WHERE role='admin' LIMIT 1") is not None
+        )
 
-        TODO(成员4)：处理用户名唯一约束冲突（转换为 :class:`ConflictError`）。
-        """
-        raise NotImplementedError("TODO(成员4)：实现用户写入")
+    def add(self, user: User, *, first_admin: bool = False) -> User:
+        try:
+            with self._database.transaction() as db:
+                if (
+                    first_admin
+                    and db.execute("SELECT 1 FROM users WHERE role='admin' LIMIT 1").fetchone()
+                ):
+                    raise ConflictError("管理员已初始化，请直接登录")
+                cursor = db.execute(
+                    """INSERT INTO users
+                       (username, password_hash, display_name, role, is_active,
+                        created_at, updated_at)
+                       VALUES (?, ?, ?, ?, ?, ?, ?)""",
+                    (
+                        user.username,
+                        user.password_hash,
+                        user.display_name,
+                        user.role,
+                        user.is_active,
+                        to_iso(user.created_at),
+                        to_iso(user.updated_at),
+                    ),
+                )
+                return replace(user, id=cursor.lastrowid)
+        except sqlite3.IntegrityError as exc:
+            if exc.sqlite_errorcode == sqlite3.SQLITE_CONSTRAINT_UNIQUE:
+                raise ConflictError("用户名已被使用", details={"field": "username"}) from exc
+            raise StorageError("无法保存账号") from exc
+        except sqlite3.Error as exc:
+            raise StorageError("无法保存账号") from exc
 
     def get_by_id(self, user_id: int) -> User | None:
-        """按主键查询用户。"""
-        raise NotImplementedError("TODO(成员4)：实现用户查询")
+        row = self._database.query_one("SELECT * FROM users WHERE id=?", (user_id,))
+        return _user(row) if row else None
 
     def get_by_username(self, username: str) -> User | None:
-        """按用户名查询用户（登录与唯一性校验使用）。"""
-        raise NotImplementedError("TODO(成员4)：实现用户名查询")
+        row = self._database.query_one("SELECT * FROM users WHERE username=?", (username,))
+        return _user(row) if row else None
 
-    def update(self, user: User) -> User:
-        """更新用户昵称、角色、状态或密码哈希。"""
-        raise NotImplementedError("TODO(成员4)：实现用户更新")
+    def update(self, user: User, *, admin: User | None = None) -> User:
+        """按读取时的版本更新，避免并发改密与授权操作相互覆盖。"""
+        updated = replace(user, updated_at=utc_now())
+        sql = """UPDATE users SET display_name=?, password_hash=?, role=?, is_active=?, updated_at=?
+                 WHERE id=? AND updated_at=?"""
+        params = [
+            updated.display_name,
+            updated.password_hash,
+            updated.role,
+            updated.is_active,
+            to_iso(updated.updated_at),
+            user.id,
+            to_iso(user.updated_at),
+        ]
+        if admin is not None:
+            # 同一条语句内确认操作者仍有权限且不会修改本人。
+            sql += """ AND id<>? AND EXISTS (
+                       SELECT 1 FROM users WHERE id=? AND role='admin'
+                       AND is_active=1 AND updated_at=?)"""
+            params.extend([admin.id, admin.id, to_iso(admin.updated_at)])
+        if self._database.execute(sql, params) != 1:
+            raise ConflictError("账号信息已变更，请刷新或重新登录")
+        return updated
 
-    def list_all(self, *, limit: int = 100, offset: int = 0) -> list[User]:
-        """分页列出用户（管理员功能）。"""
-        raise NotImplementedError("TODO(成员4)：实现用户列表查询")
+    def list_all(
+        self, *, limit: int = 100, offset: int = 0, keyword: str | None = None
+    ) -> list[User]:
+        term = (keyword or "").strip()
+        rows = self._database.query_all(
+            """SELECT * FROM users
+               WHERE instr(lower(username), lower(?)) OR instr(lower(display_name), lower(?))
+               ORDER BY id LIMIT ? OFFSET ?""",
+            (term, term, limit, offset),
+        )
+        return [_user(row) for row in rows]
 
 
 __all__ = ["UserRepository"]

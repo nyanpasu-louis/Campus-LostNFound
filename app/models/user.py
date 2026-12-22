@@ -31,7 +31,7 @@ class User:
     """系统用户。"""
 
     username: str
-    password_hash: str
+    password_hash: str = field(repr=False)
     display_name: str
     role: UserRole = UserRole.USER
     is_active: bool = True
@@ -66,12 +66,13 @@ class User:
 
 @dataclass(frozen=True, slots=True)
 class UserSession:
-    """最小会话信息；真正的会话存储与过期策略在后续阶段实现。"""
+    """记录登录时的账号版本，改密或修改权限后旧会话失效。"""
 
     user_id: int
     role: UserRole
     issued_at: datetime = field(default_factory=utc_now)
     expires_at: datetime | None = None
+    account_version: datetime | None = None
 
     def __post_init__(self) -> None:
         if self.user_id <= 0:

@@ -5,30 +5,28 @@ from __future__ import annotations
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-from PySide6.QtCore import QDate, QSize, Qt, QThread, QTime, QTimeZone, Signal
-from PySide6.QtGui import QCloseEvent, QImageReader, QPixmap
+from PySide6.QtCore import QDate, QPropertyAnimation, QSize, Qt, QThread, QTime, Signal
+from PySide6.QtGui import QAction, QCloseEvent, QIcon, QImageReader, QPalette, QPixmap, QShortcut
 from PySide6.QtWidgets import (
     QApplication,
-    QDateTimeEdit,
     QDialog,
     QDialogButtonBox,
-    QDockWidget,
     QFileDialog,
-    QFormLayout,
     QFrame,
+    QGraphicsOpacityEffect,
     QHBoxLayout,
     QLabel,
     QLineEdit,
     QListWidget,
     QListWidgetItem,
-    QMainWindow,
-    QMessageBox,
+    QMenu,
     QPlainTextEdit,
     QProgressBar,
     QPushButton,
     QScrollArea,
     QSizePolicy,
     QSplitter,
+    QStyledItemDelegate,
     QVBoxLayout,
     QWidget,
 )
@@ -39,8 +37,27 @@ from app.core.exceptions import AppError
 from app.core.logger import get_logger
 from app.models.found_item import FoundItem
 from app.models.matching import MatchCandidate, MatchResult
+from app.models.user import User
+from app.services.accounts import Accounts
+from app.services.permission_service import Action, PermissionService
+from app.ui.common.artwork import BrandMark
+from app.ui.common.backdrop import FluentDialog, FluentWindow
+from app.ui.common.icons import icon
+from app.ui.common.widgets import (
+    ActionDialog,
+    CommandButton,
+    RecordList,
+    date_field,
+    icon_button,
+    motion_duration,
+    restyle,
+)
+from app.ui.common.widgets import label as _label
+from app.ui.common.widgets import rule as _rule
 from app.ui.location_picker import LocationPicker
-from app.ui.theme import LG, MD, SM, PaperTheme
+from app.ui.pages.accounts import AccountDialog, role_name
+from app.ui.pages.user_admin import UserAdminDialog
+from app.ui.theme import LG, MD, SM, XL, FluentTheme
 from app.ui.validation_matching import (
     DEFAULT_MANIFEST,
     DEMO_PLACE_ID,
@@ -48,23 +65,9 @@ from app.ui.validation_matching import (
     ValidationMatchingRuntime,
 )
 
+PaperTheme = FluentTheme  # Backward-compatible import for existing desktop clients.
 LOCAL_TZ = timezone(timedelta(hours=8))
 LOGGER = get_logger(__name__)
-
-
-def _label(text: str = "", role: str = "", *, wrap: bool = False) -> QLabel:
-    label = QLabel(text)
-    label.setTextFormat(Qt.TextFormat.PlainText)
-    label.setProperty("role", role)
-    label.setWordWrap(wrap)
-    return label
-
-
-def _rule() -> QFrame:
-    frame = QFrame()
-    frame.setProperty("role", "rule")
-    frame.setFixedHeight(1)
-    return frame
 
 
 def _readonly(name: str) -> QPlainTextEdit:
@@ -95,14 +98,14 @@ def _found_details(found: FoundItem) -> str:
     return f"{found.raw_description}\n\n拾得时间  {time}\n拾得地点  {found.location or '—'}"
 
 
-class FoundRecordPublishDialog(QDialog):
+class FoundRecordPublishDialog(FluentDialog):
     """Publish and persist one image-plus-text found record."""
 
     def __init__(
         self,
         runtime: ValidationMatchingRuntime,
         image_processor: ImageProcessor,
-        theme: PaperTheme,
+        theme: FluentTheme,
         parent: QWidget | None = None,
     ) -> None:
         super().__init__(parent)
@@ -115,60 +118,76 @@ class FoundRecordPublishDialog(QDialog):
         self.setMinimumWidth(680)
 
         layout = QVBoxLayout(self)
-        form = QFormLayout()
+        layout.setContentsMargins(LG, MD, LG, LG)
+        layout.setSpacing(MD)
+        panel = QFrame()
+        panel.setObjectName("publishPanel")
+        content = QVBoxLayout(panel)
+        content.setContentsMargins(XL, LG, XL, LG)
+        content.setSpacing(MD)
+        layout.addWidget(panel)
+        content.addWidget(_label("拾得物品", "heading"))
+        item = QHBoxLayout()
+        item.setSpacing(LG)
+        self.photo_tile = QPushButton(icon("photo"), "选择照片")
+        self.photo_tile.setObjectName("photoTile")
+        self.photo_tile.setAccessibleName("选择拾得照片")
+        self.photo_tile.setAutoDefault(False)
+        self.photo_tile.setFixedSize(162, 152)
+        self.photo_tile.setIconSize(QSize(22, 22))
+        self.photo_tile.clicked.connect(self._choose_photo)
+        item.addWidget(self.photo_tile)
+        fields = QVBoxLayout()
+        fields.setSpacing(SM)
         self.title_input = QLineEdit()
         self.title_input.setAccessibleName("拾得物品名称")
-        self.title_input.setPlaceholderText("例如：黑色无线耳机盒")
-        form.addRow("物品名称", self.title_input)
-
+        self.title_input.setPlaceholderText("物品名称，例如黑色无线耳机盒")
+        fields.addWidget(self.title_input)
         self.description_input = QPlainTextEdit()
         self.description_input.setAccessibleName("拾得物品描述")
-        self.description_input.setPlaceholderText("描述颜色、外观或明显特征")
+        self.description_input.setPlaceholderText("描述物品的颜色、外观或明显特征")
         self.description_input.setFixedHeight(76)
-        form.addRow("物品描述", self.description_input)
-
-        photo_row = QHBoxLayout()
-        self.image_path_input = QLineEdit()
-        self.image_path_input.setAccessibleName("拾得照片路径")
-        self.image_path_input.setReadOnly(True)
-        self.image_path_input.setPlaceholderText("选择一张拾得物品照片")
-        choose_photo = QPushButton("选择照片")
-        choose_photo.clicked.connect(self._choose_photo)
-        photo_row.addWidget(self.image_path_input, 1)
-        photo_row.addWidget(choose_photo)
-        form.addRow("拾得照片", photo_row)
-
-        self.found_time = QDateTimeEdit()
-        self.found_time.setAccessibleName("拾得时间，中国标准时间")
-        self.found_time.setFont(theme.numeric_font())
-        self.found_time.setCalendarPopup(True)
-        self.found_time.setDisplayFormat("yyyy-MM-dd HH:mm")
-        self.found_time.setTimeZone(QTimeZone(8 * 3600))
+        fields.addWidget(self.description_input)
+        self.image_path_input = _label("请添加一张能看清物品特征的照片。", "secondary")
+        self.image_path_input.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed)
+        fields.addWidget(self.image_path_input)
+        item.addLayout(fields, 1)
+        content.addLayout(item)
+        content.addWidget(_rule())
+        when = QHBoxLayout()
+        when.addWidget(_label("拾得时间与地点", "section"), 1)
+        self.found_time = date_field("拾得时间，中国标准时间", theme)
         now = datetime.now(LOCAL_TZ)
         self.found_time.setDate(QDate(now.year, now.month, now.day))
         self.found_time.setTime(QTime(now.hour, now.minute))
-        form.addRow("拾得时间", self.found_time)
+        when.addWidget(self.found_time)
+        content.addLayout(when)
 
-        self.location = LocationPicker()
+        self.location = LocationPicker(wide=True)
         self.location.floor_combo.setFont(theme.numeric_font())
         self.location.room_combo.setFont(theme.numeric_font())
         if self.location.place_combo.count() > 1:
             self.location.place_combo.setCurrentIndex(1)
-        form.addRow("拾得地点", self.location)
-        layout.addLayout(form)
+        content.addWidget(self.location)
 
         self.message = _label(
-            "照片、名称、描述、时间和地点会保存到本机拾得档案。", "secondary", wrap=True
+            "记录将保存在本机拾得档案。", "secondary", wrap=True
         )
-        layout.addWidget(self.message)
+        footer = QHBoxLayout()
+        footer.addWidget(self.message, 1)
         self.buttons = QDialogButtonBox(
             QDialogButtonBox.StandardButton.Save | QDialogButtonBox.StandardButton.Cancel
         )
-        self.buttons.button(QDialogButtonBox.StandardButton.Save).setText("发布记录")
+        save = self.buttons.button(QDialogButtonBox.StandardButton.Save)
+        save.setText("发布记录")
+        save.setProperty("role", "primary")
+        save.setDefault(True)
         self.buttons.button(QDialogButtonBox.StandardButton.Cancel).setText("取消")
         self.buttons.accepted.connect(self._save_record)
         self.buttons.rejected.connect(self.reject)
-        layout.addWidget(self.buttons)
+        footer.addWidget(self.buttons)
+        layout.addLayout(footer)
+        self.title_input.setFocus()
 
     def _choose_photo(self) -> None:
         formats = self.runtime.config.ai.allowed_image_formats
@@ -180,15 +199,29 @@ class FoundRecordPublishDialog(QDialog):
             validated = self.image_processor.validate(path)
             self.image_processor.load(validated)
         except AppError as exc:
-            QMessageBox.warning(self, "无法使用照片", str(exc))
+            self._error(str(exc))
             return
         self.selected_image_path = validated
-        self.image_path_input.setText(validated.name)
+        preview = QLabel()
+        if _preview(preview, str(validated), QSize(288, 268)):
+            self.photo_tile.setIcon(QIcon(preview.pixmap()))
+            self.photo_tile.setIconSize(QSize(144, 134))
+            self.photo_tile.setText("")
+            self.photo_tile.setToolTip("点击更换照片")
+        self.image_path_input.setText(self.fontMetrics().elidedText(
+            validated.name, Qt.TextElideMode.ElideMiddle, 314
+        ))
         self.image_path_input.setToolTip(str(validated))
+        self.message.setText("点击照片可更换，发布后保存在本机。")
+        restyle(self.message, "role", "secondary")
+
+    def _error(self, message: str) -> None:
+        self.message.setText(message)
+        restyle(self.message, "role", "error")
 
     def _save_record(self) -> None:
         if self.selected_image_path is None:
-            QMessageBox.warning(self, "缺少拾得照片", "请选择一张拾得物品照片。")
+            self._error("请选择一张拾得物品照片。")
             return
         found_at = self.found_time.dateTime().toPython().replace(tzinfo=LOCAL_TZ)
         try:
@@ -200,7 +233,7 @@ class FoundRecordPublishDialog(QDialog):
                 location=self.location.value(),
             )
         except AppError as exc:
-            QMessageBox.warning(self, "无法发布记录", str(exc))
+            self._error(str(exc))
             return
         self.accept()
 
@@ -224,9 +257,54 @@ class MatchWorker(QThread):
             self.result_ready.emit(result)
 
 
-class MatchingWindow(QMainWindow):
-    def __init__(self, runtime: ValidationMatchingRuntime, theme: PaperTheme) -> None:
+class CardDelegate(QStyledItemDelegate):
+    def paint(self, painter, option, index):
+        # The item widget draws the whole row. Keep the model text for accessibility.
+        pass
+
+
+class CardLabel(QLabel):
+    """Keep the original value available when a narrow pane needs an ellipsis."""
+
+    def __init__(self, value: str, role="secondary"):
         super().__init__()
+        self.value = value
+        self.setProperty("role", role)
+        self.setTextFormat(Qt.TextFormat.PlainText)
+        self.setAccessibleName(value)
+        self.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
+        self.setText(value)
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        visible = self.fontMetrics().elidedText(
+            self.value, Qt.TextElideMode.ElideRight, self.contentsRect().width()
+        )
+        self.setText(visible)
+        self.setToolTip(self.value if visible != self.value else "")
+
+
+class CandidateList(QListWidget):
+    """滚动条出现或分栏缩放后，让嵌入卡片始终贴合当前行。"""
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        self.doItemsLayout()
+        self.updateEditorGeometries()
+
+
+class MatchingWindow(FluentWindow):
+    signed_out = Signal(str)
+    ARCHIVE_BREAKPOINT = 1060
+
+    def __init__(
+        self, runtime: ValidationMatchingRuntime, theme: FluentTheme,
+        *, accounts: Accounts | None = None, user: User | None = None, demo: bool = False,
+    ) -> None:
+        super().__init__()
+        self.accounts = accounts
+        self.user = user
+        self.demo = demo
         self.runtime = runtime
         self.theme = theme
         self.worker: MatchWorker | None = None
@@ -237,25 +315,27 @@ class MatchingWindow(QMainWindow):
             allowed_formats=runtime.config.ai.allowed_image_formats,
             max_size_mb=runtime.config.ai.max_image_size_mb,
         )
-        self.setWindowTitle("校园寻物通")
+        self.setWindowTitle("校园寻物通 · 账号权限演示" if demo else "校园寻物通")
         self.resize(1240, 780)
         self.setMinimumSize(780, 590)
 
-        self.view_menu = self.menuBar().addMenu("视图(&V)")
-        self.dark_mode_action = self.view_menu.addAction("深色主题")
+        self.dark_mode_action = QAction("深色主题", self)
         self.dark_mode_action.setCheckable(True)
+        self.dark_mode_action.setChecked(theme.dark)
         self.dark_mode_action.toggled.connect(theme.apply)
-        help_menu = self.menuBar().addMenu("帮助(&H)")
-        technical_action = help_menu.addAction("技术信息")
-        technical_action.triggered.connect(self._show_technical_info)
 
-        self.archive_dock = QDockWidget("拾得档案", self)
-        self.archive_dock.setFeatures(QDockWidget.DockWidgetFeature.DockWidgetClosable)
-        self.archive_dock.setWidget(self._archive())
-        self.addDockWidget(Qt.DockWidgetArea.LeftDockWidgetArea, self.archive_dock)
+        self.archive_action = QAction("拾得档案", self)
+        self.archive_action.setCheckable(True)
+        self.archive_dock = self._archive()
+        opacity = QGraphicsOpacityEffect(self.archive_dock)
+        self.archive_dock.setGraphicsEffect(opacity)
+        self.archive_fade = QPropertyAnimation(opacity, b"opacity", self)
+        self.archive_fade.setDuration(motion_duration(self, 160))
+        self.archive_fade.setStartValue(0.25)
+        self.archive_fade.setEndValue(1.0)
         self.archive_dock.hide()
-        self.archive_action = self.archive_dock.toggleViewAction()
-        self.view_menu.addAction(self.archive_action)
+        self.archive_action.toggled.connect(self._toggle_archive)
+        QShortcut("Alt+H", self, self._show_technical_info)
 
         workspace = QWidget()
         workspace.setObjectName("workspace")
@@ -263,51 +343,160 @@ class MatchingWindow(QMainWindow):
         root.setContentsMargins(0, 0, 0, 0)
         root.setSpacing(0)
         root.addLayout(self._masthead())
-        root.addWidget(_rule())
         self.split = QSplitter(Qt.Orientation.Horizontal)
         self.split.setChildrenCollapsible(False)
         self.split.setHandleWidth(1)
-        self.split.addWidget(self._query_page())
+        self.left_side = QSplitter(Qt.Orientation.Horizontal)
+        self.left_side.setChildrenCollapsible(False)
+        self.left_side.setHandleWidth(1)
+        self.left_side.setMaximumWidth(440)
+        self.left_side.addWidget(self.archive_dock)
+        self.query_page = self._query_page()
+        self.left_side.addWidget(self.query_page)
+        self.split.addWidget(self.left_side)
         self.split.addWidget(self._results_page())
-        self.split.setSizes([400, 768])
+        self.split.setSizes([410, 830])
+        self.split.setStretchFactor(1, 1)
         root.addWidget(self.split, 1)
         self.setCentralWidget(workspace)
+        self.statusBar().setSizeGripEnabled(False)
         self.statusBar().showMessage("就绪")
         self.found_list.setCurrentRow(0)
+        self.description.setFocus()
+
+    def _update_appearance(self, dark: bool) -> None:
+        self.appearance.setIcon(icon("sun" if dark else "moon"))
+        title = "切换到浅色主题" if dark else "切换到深色主题"
+        self.appearance.setAccessibleName(title)
+        self.appearance.setToolTip(title)
+
+    def _toggle_archive(self, visible: bool) -> None:
+        if visible:
+            self._previous_sizes = self.split.sizes()
+            self.archive_dock.show()
+            self.archive_fade.start()
+            self._layout_archive()
+            self.found_list.setFocus()
+        else:
+            self.archive_dock.hide()
+            self.left_side.setMinimumWidth(360)
+            self.left_side.setMaximumWidth(440)
+            self.query_page.show()
+            self.split.setSizes(self._previous_sizes)
+
+    def _layout_archive(self) -> None:
+        wide = self.width() >= self.ARCHIVE_BREAKPOINT
+        self.query_page.setVisible(wide)
+        self.left_side.setMaximumWidth(721 if wide else 280)
+        self.left_side.setMinimumWidth(601 if wide else 240)
+        left = 660 if wide else 280
+        self.split.setSizes([left, self.width() - left])
+        if wide:
+            self.left_side.setSizes([260, left - 260])
+
+    def resizeEvent(self, event) -> None:
+        super().resizeEvent(event)
+        if self.demo:
+            self.demo_badge.setVisible(event.size().width() >= 960)
+        was_wide = event.oldSize().width() >= self.ARCHIVE_BREAKPOINT
+        is_wide = event.size().width() >= self.ARCHIVE_BREAKPOINT
+        if self.archive_action.isChecked() and was_wide != is_wide:
+            self._layout_archive()
 
     def _masthead(self) -> QHBoxLayout:
         row = QHBoxLayout()
-        row.setContentsMargins(LG, MD, LG, MD)
-        brand = QVBoxLayout()
-        brand.setSpacing(SM)
-        brand.addWidget(_label("校园寻物通", "title"))
-        brand.addWidget(_label("发布拾得信息，查找可能匹配的失物", "secondary"))
-        row.addLayout(brand)
-        row.addStretch()
-        self.publish_button = QPushButton("发布拾得信息")
+        row.setSpacing(4)
+        row.setContentsMargins(MD, 6, MD, SM)
+        self.publish_button = CommandButton("plus", "发布拾得信息")
         self.publish_button.clicked.connect(self._open_publish_dialog)
         row.addWidget(self.publish_button)
-        row.addSpacing(SM)
-        archive_button = QPushButton("拾得档案")
+        archive_button = CommandButton("archive", "拾得档案")
+        archive_button.setCheckable(True)
+        self.archive_action.toggled.connect(archive_button.setChecked)
         archive_button.clicked.connect(self.archive_action.trigger)
         row.addWidget(archive_button)
+        self.admin_button = None
+        if self.accounts and self.user:
+            if PermissionService().can(self.user, Action.MANAGE_USERS):
+                self.admin_button = CommandButton("shield", "账号管理")
+                self.admin_button.clicked.connect(self._manage_users)
+                row.addWidget(self.admin_button)
+            row.addStretch()
+            menu = QMenu(self)
+            menu.setFont(self.theme.numeric_font())
+            identity = f"{self.user.display_name}  /  {self.user.username}"
+            menu.addAction(identity.replace("&", "&&")).setEnabled(False)
+            menu.addSeparator()
+            self.password_action = menu.addAction(icon("lock"), "修改密码")
+            self.password_action.triggered.connect(self._change_password)
+            technical_action = menu.addAction(icon("info"), "技术信息")
+            technical_action.triggered.connect(self._show_technical_info)
+            menu.addSeparator()
+            self.logout_action = menu.addAction(icon("logout"), "退出登录")
+            self.logout_action.triggered.connect(lambda: self._logout())
+            name = self.fontMetrics().elidedText(
+                self.user.username, Qt.TextElideMode.ElideRight, 64
+            )
+            self.account_button = QPushButton(icon("user"), f"{name} · {role_name(self.user)}")
+            self.account_button.setObjectName("accountButton")
+            self.account_button.setMenu(menu)
+            self.account_button.setToolTip(f"{self.user.username} · 账号选项和技术信息")
+            row.addWidget(self.account_button)
+        else:
+            row.addStretch()
+        if self.demo:
+            self.demo_badge = _label("演示数据将在关闭后清空", "badge")
+            row.insertWidget(row.indexOf(self.account_button) if self.accounts and self.user
+                             else row.count(), self.demo_badge)
+        self.appearance = icon_button("moon", "切换到深色主题")
+        self.appearance.clicked.connect(self.dark_mode_action.trigger)
+        self.dark_mode_action.toggled.connect(self._update_appearance)
+        self._update_appearance(self.theme.dark)
+        row.addWidget(self.appearance)
         return row
 
+    def _logout(self, message: str = "") -> None:
+        self.accounts.auth.logout()
+        self.signed_out.emit(message)
+        self.close()
+
+    def _change_password(self) -> None:
+        dialog = AccountDialog(self.accounts, user=self.user, parent=self)
+        if dialog.exec() == QDialog.DialogCode.Accepted:
+            self._logout("密码已修改，请使用新密码登录。")
+        dialog.deleteLater()
+
+    def _manage_users(self) -> None:
+        dialog = UserAdminDialog(self.accounts, self.user, self)
+        dialog.exec()
+        dialog.deleteLater()
+
     def _archive(self) -> QWidget:
-        archive = QWidget()
+        archive = QFrame()
         archive.setObjectName("archive")
-        archive.setMinimumWidth(190)
+        archive.setMinimumWidth(240)
+        archive.setMaximumWidth(280)
         layout = QVBoxLayout(archive)
         layout.setContentsMargins(LG, LG, LG, LG)
         layout.setSpacing(MD)
+        heading = QHBoxLayout()
+        heading.addWidget(_label("拾得档案", "heading"), 1)
+        close_archive = icon_button("close", "关闭拾得档案")
+        close_archive.clicked.connect(self.archive_action.trigger)
+        heading.addWidget(close_archive)
+        layout.addLayout(heading)
+        shortcut = QShortcut("Escape", archive, self.archive_action.trigger)
+        shortcut.setContext(Qt.ShortcutContext.WidgetWithChildrenShortcut)
         self.archive_count = _label(
             f"{len(self._found)} 条拾得记录 · 发布内容保存在本机", "secondary", wrap=True
         )
         self.archive_count.setFont(self.theme.numeric_font(13))
         layout.addWidget(self.archive_count)
-        self.found_list = QListWidget()
+        self.found_list = RecordList()
+        self.found_list.setFrameShape(QFrame.Shape.NoFrame)
         self.found_list.setObjectName("records")
         self.found_list.setAccessibleName("拾得记录")
+        self.found_list.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self.found_list.setFont(self.theme.numeric_font())
         self.found_list.setTextElideMode(Qt.TextElideMode.ElideRight)
         for item in self.runtime.manifest["items"]:
@@ -331,7 +520,7 @@ class MatchingWindow(QMainWindow):
 
     def _query_page(self) -> QWidget:
         self.query_form = QWidget()
-        self.query_form.setObjectName("sheet")
+        self.query_form.setObjectName("queryForm")
         layout = QVBoxLayout(self.query_form)
         layout.setContentsMargins(LG, LG, LG, LG)
         layout.setSpacing(MD)
@@ -339,14 +528,15 @@ class MatchingWindow(QMainWindow):
         heading.addWidget(_label("失物查询", "heading"), 1)
         if self.runtime.bundled_samples:
             sample = QPushButton("填入示例")
+            sample.setProperty("role", "link")
             sample.clicked.connect(self._load_sample)
             heading.addWidget(sample)
         layout.addLayout(heading)
-        layout.addWidget(_rule())
         self.description = QPlainTextEdit()
         self.description.setAccessibleName("物品描述")
         self.description.setPlaceholderText("例如：银色保温瓶，配黑色杯盖")
         self.description.setFixedHeight(76)
+        self.description.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
         description_label = _label("物品描述", "section")
         description_label.setBuddy(self.description)
         layout.addWidget(description_label)
@@ -357,9 +547,9 @@ class MatchingWindow(QMainWindow):
         self.photo_path.setAccessibleName("失主照片路径")
         self.photo_path.setReadOnly(True)
         self.photo_path.setPlaceholderText("未选择失主照片")
-        choose = QPushButton("选择照片")
+        choose = QPushButton(icon("photo"), "选择照片")
         choose.clicked.connect(self._choose_photo)
-        clear = QPushButton("清除")
+        clear = icon_button("close", "清除照片")
         clear.setEnabled(False)
         clear.clicked.connect(self._clear_photo)
         self.photo_path.textChanged.connect(lambda value: clear.setEnabled(bool(value)))
@@ -374,12 +564,7 @@ class MatchingWindow(QMainWindow):
         layout.addWidget(self.owner_preview)
         layout.addWidget(_label("描述和照片至少填写一项。", "secondary"))
         layout.addWidget(_rule())
-        self.date = QDateTimeEdit()
-        self.date.setFont(self.theme.numeric_font())
-        self.date.setAccessibleName("遗失时间，中国标准时间")
-        self.date.setCalendarPopup(True)
-        self.date.setDisplayFormat("yyyy-MM-dd HH:mm")
-        self.date.setTimeZone(QTimeZone(8 * 3600))
+        self.date = date_field("遗失时间，中国标准时间", self.theme)
         self._set_date(datetime.now(LOCAL_TZ))
         time_row = QHBoxLayout()
         time_label = _label("遗失时间", "section")
@@ -397,25 +582,31 @@ class MatchingWindow(QMainWindow):
         layout.addWidget(self.location)
         layout.addStretch()
         scroll = QScrollArea()
+        scroll.setObjectName("queryScroll")
         scroll.setFrameShape(QFrame.Shape.NoFrame)
         scroll.setWidgetResizable(True)
         scroll.setWidget(self.query_form)
+        self.query_form.setAutoFillBackground(False)
+        scroll.viewport().setAutoFillBackground(False)
         scroll.verticalScrollBar().setObjectName("queryScrollBar")
         form_width = self.query_form.minimumSizeHint().width()
         scrollbar_width = scroll.verticalScrollBar().sizeHint().width()
         scroll.setMinimumWidth(form_width + scrollbar_width)
 
-        page = QWidget()
+        page = QFrame()
         page.setObjectName("sheet")
+        page.setMinimumWidth(360)
+        page.setMaximumWidth(440)
         outer = QVBoxLayout(page)
-        outer.setContentsMargins(0, 0, 0, 0)
+        outer.setContentsMargins(1, 4, 1, 0)
         outer.setSpacing(0)
         outer.addWidget(scroll, 1)
         outer.addWidget(_rule())
         actions = QHBoxLayout()
         actions.setContentsMargins(LG, MD, LG, MD)
-        actions.addWidget(_label("查询仅在本机处理", "secondary"), 1)
-        self.match_button = QPushButton("开始匹配")
+        self.query_hint = _label("查询仅在本机处理", "secondary", wrap=True)
+        actions.addWidget(self.query_hint, 1)
+        self.match_button = QPushButton(icon("search", QPalette.ColorRole.Base), "开始匹配")
         self.match_button.setProperty("role", "primary")
         self.match_button.setShortcut("Ctrl+Return")
         self.match_button.setToolTip("开始匹配（Ctrl+Enter）")
@@ -425,16 +616,15 @@ class MatchingWindow(QMainWindow):
         return page
 
     def _results_page(self) -> QWidget:
-        page = QWidget()
-        page.setObjectName("sheet")
+        page = QFrame()
+        page.setObjectName("resultSheet")
         layout = QVBoxLayout(page)
         layout.setContentsMargins(LG, LG, LG, LG)
         layout.setSpacing(MD)
         heading = QVBoxLayout()
         heading.addWidget(_label("匹配结果", "heading"))
-        self.result_summary = _label(
-            "填写物品描述或选择照片，查找可能匹配的拾得记录。", "secondary", wrap=True
-        )
+        self.result_summary = _label("", "secondary", wrap=True)
+        self.result_summary.hide()
         self.result_summary.setFont(self.theme.numeric_font(13))
         heading.addWidget(self.result_summary)
         self.progress = QProgressBar()
@@ -445,26 +635,43 @@ class MatchingWindow(QMainWindow):
         heading.addWidget(self.progress)
         layout.addLayout(heading)
 
-        self.results = QListWidget()
+        self.empty_state = QWidget()
+        empty = QVBoxLayout(self.empty_state)
+        empty.setSpacing(MD)
+        empty.addStretch()
+        empty.addWidget(BrandMark(108, records=True), 0, Qt.AlignmentFlag.AlignHCenter)
+        empty.addWidget(_label("查找遗失物品", "emptyTitle"), 0, Qt.AlignmentFlag.AlignHCenter)
+        hint = _label("填写描述或选择照片，再选择遗失地点并开始匹配。", "secondary", wrap=True)
+        hint.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        empty.addWidget(hint)
+        empty.addStretch()
+        self.results = CandidateList()
         self.results.setObjectName("candidateList")
         self.results.setAccessibleName("匹配候选记录")
         self.results.setSelectionMode(QListWidget.SelectionMode.SingleSelection)
         self.results.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self.results.setVerticalScrollMode(QListWidget.ScrollMode.ScrollPerPixel)
-        self.results.setSpacing(SM)
+        self.results.setSpacing(4)
         self.results.currentRowChanged.connect(self._show_candidate)
-        self.results.setMinimumHeight(224)
+        self.results.setItemDelegate(CardDelegate(self.results))
+        self.results.setMinimumHeight(144)
         layout.addWidget(self.results, 1)
+        # Keep the list accessible and center the initial guidance in its viewport.
+        viewport_layout = QVBoxLayout(self.results.viewport())
+        viewport_layout.addWidget(self.empty_state)
+        self.empty_state.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
 
         self.details_prompt = _label(
             "点击一条候选记录，查看图文、时间和地点匹配依据。", "secondary"
         )
         self.details_prompt.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.details_prompt.setMinimumHeight(76)
+        self.details_prompt.setWordWrap(True)
+        self.details_prompt.hide()
         layout.addWidget(self.details_prompt)
 
         self.details_panel = QFrame()
         self.details_panel.setObjectName("matchDetails")
+        self.details_panel.setMaximumHeight(188)
         evidence = QVBoxLayout(self.details_panel)
         evidence.setContentsMargins(MD, MD, MD, MD)
         evidence.setSpacing(SM)
@@ -473,11 +680,11 @@ class MatchingWindow(QMainWindow):
         self.candidate_photo = _label("候选照片", "secondary", wrap=True)
         self.candidate_photo.setAccessibleName("候选照片")
         self.candidate_photo.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.candidate_photo.setFixedSize(112, 104)
+        self.candidate_photo.setFixedSize(96, 96)
         detail.addWidget(self.candidate_photo)
         self.explanation = _readonly("候选匹配依据")
         self.explanation.setFont(self.theme.numeric_font(13))
-        self.explanation.setMinimumHeight(112)
+        self.explanation.setMinimumHeight(96)
         detail.addWidget(self.explanation, 1)
         evidence.addLayout(detail, 1)
         self.details_panel.hide()
@@ -489,6 +696,7 @@ class MatchingWindow(QMainWindow):
         self.date.setTime(QTime(value.hour, value.minute))
 
     def _load_sample(self) -> None:
+        self._query_feedback()
         self._clear_photo()
         self.description.setPlainText("银色保温壶，黑色杯盖")
         self._set_date(datetime.fromisoformat(DEMO_QUERY_TIME))
@@ -507,14 +715,19 @@ class MatchingWindow(QMainWindow):
         try:
             path = str(self._images.validate(path))
         except AppError as exc:
-            QMessageBox.warning(self, "无法使用照片", str(exc))
+            self._query_feedback(str(exc))
             return
         if _preview(self.owner_preview, path, QSize(196, 92)):
+            self._query_feedback()
             self.photo_path.setText(path)
             self.owner_preview.show()
         else:
             self._clear_photo()
-            QMessageBox.warning(self, "无法使用照片", "无法解码所选照片。")
+            self._query_feedback("无法解码所选照片，请重新选择。")
+
+    def _query_feedback(self, error: str = "") -> None:
+        self.query_hint.setText(error or "查询仅在本机处理")
+        restyle(self.query_hint, "role", "error" if error else "secondary")
 
     def _clear_photo(self) -> None:
         self.photo_path.clear()
@@ -555,25 +768,31 @@ class MatchingWindow(QMainWindow):
         image_path = self.photo_path.text() or None
         location = self.location.value()
         if not raw_text and not image_path:
-            QMessageBox.warning(self, "缺少查询内容", "填写物品描述或选择一张照片。")
+            self._query_feedback("填写物品描述或选择一张照片。")
             self.description.setFocus()
             return
         if not location:
-            QMessageBox.warning(self, "缺少遗失地点", "请选择校区内的建筑或地点。")
+            self._query_feedback("请选择校区内的建筑或地点。")
             self.location.place_combo.setFocus()
             return
         if image_path:
             try:
                 self._images.validate(image_path)
             except AppError as exc:
-                QMessageBox.warning(self, "无法使用照片", str(exc))
+                self._query_feedback(str(exc))
                 return
+        self._query_feedback()
         lost_at = self.date.dateTime().toPython().replace(tzinfo=LOCAL_TZ)
         self.results.clear()
         self._candidates = ()
         self._clear_candidate_details()
         self.match_button.setEnabled(False)
+        self.publish_button.setEnabled(False)
+        if self.accounts:
+            self.account_button.setEnabled(False)
         self.query_form.setEnabled(False)
+        self.empty_state.hide()
+        self.result_summary.show()
         self.result_summary.setText("正在查找可能匹配的拾得记录。")
         self.progress.show()
         self.statusBar().showMessage("匹配中")
@@ -597,6 +816,9 @@ class MatchingWindow(QMainWindow):
             return
         self.query_form.setEnabled(True)
         self.match_button.setEnabled(True)
+        self.publish_button.setEnabled(True)
+        if self.accounts:
+            self.account_button.setEnabled(True)
         self.progress.hide()
 
     def closeEvent(self, event: QCloseEvent) -> None:
@@ -623,7 +845,7 @@ class MatchingWindow(QMainWindow):
             )
             list_item.setData(Qt.ItemDataRole.UserRole, candidate.found_item_id)
             list_item.setToolTip(f"{found.raw_description}")
-            list_item.setSizeHint(QSize(360, 116))
+            list_item.setSizeHint(QSize(0, 116))
             self.results.addItem(list_item)
             self.results.setItemWidget(list_item, self._candidate_card(row + 1, candidate))
         summary = (
@@ -631,8 +853,10 @@ class MatchingWindow(QMainWindow):
             if self._candidates
             else "暂时没有找到符合条件的记录，可以调整描述、时间或地点后再试。"
         )
-        if result.warnings:
-            summary += "\n" + "\n".join(result.warnings)
+        for warning in result.warnings:
+            if self.demo and warning.startswith("本地模型不可用"):
+                warning = "权限演示未加载图文模型，按可用的时间、地点等信息排序。"
+            summary += "\n" + warning
         self.result_summary.setText(summary)
         self.statusBar().showMessage("查找完成")
 
@@ -650,7 +874,7 @@ class MatchingWindow(QMainWindow):
         candidate = self._candidates[row]
         found = self._found[candidate.found_item_id]
         self.details_prompt.hide()
-        _preview(self.candidate_photo, found.image_paths[0], QSize(130, 118))
+        _preview(self.candidate_photo, found.image_paths[0], self.candidate_photo.size())
         lines = [f"排序分  {candidate.final_score:.4f}", *candidate.explanation]
         self.explanation.setPlainText("\n".join(lines))
         self.details_panel.show()
@@ -660,7 +884,7 @@ class MatchingWindow(QMainWindow):
         self.candidate_photo.clear()
         self.explanation.clear()
         self.details_panel.hide()
-        self.details_prompt.show()
+        self.details_prompt.setVisible(bool(self._candidates))
 
     def _show_technical_info(self) -> None:
         model_state = (
@@ -673,12 +897,12 @@ class MatchingWindow(QMainWindow):
             if self.runtime.trained_ranker_loaded
             else "使用配置中的固定融合权重"
         )
-        QMessageBox.information(
+        ActionDialog(
             self,
             "技术信息",
             f"模型：{model_state}\n排序器：{ranker_state}\n"
             f"候选记录：{len(self.runtime.found_items)} 条\n匹配过程在本机运行。",
-        )
+        ).exec()
 
     def _candidate_card(self, rank: int, candidate: MatchCandidate) -> QFrame:
         found = self._found[candidate.found_item_id]
@@ -701,17 +925,11 @@ class MatchingWindow(QMainWindow):
         row.setContentsMargins(MD, SM, MD, SM)
         row.setSpacing(MD)
 
-        rank_box = QVBoxLayout()
-        rank_box.setSpacing(0)
         rank_label = _label(f"{rank:02d}", "candidate-rank")
+        rank_label.setMinimumWidth(32)
         rank_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         rank_label.setFont(self.theme.numeric_font(20))
-        rank_box.addWidget(rank_label)
-        rank_caption = _label("名次", "secondary")
-        rank_caption.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        rank_box.addWidget(rank_caption)
-        rank_box.addStretch()
-        row.addLayout(rank_box)
+        row.addWidget(rank_label)
 
         photo = _label("无照片", "secondary", wrap=True)
         photo.setAccessibleName(f"{found.title}照片")
@@ -723,39 +941,70 @@ class MatchingWindow(QMainWindow):
 
         content = QVBoxLayout()
         content.setSpacing(4)
-        title = _label(found.title, "candidate-title", wrap=True)
+        title = CardLabel(found.title, "candidate-title")
         title.setObjectName("candidateTitle")
         title.setFont(self.theme.numeric_font(16))
         content.addWidget(title)
-        description = " ".join(found.raw_description.split())
-        if len(description) > 76:
-            description = description[:73] + "…"
-        content.addWidget(_label(description, "secondary", wrap=True))
-        location = found.location or "地点未填写"
-        metadata = _label(
-            f"拾得时间  {found_time}     拾得地点  {location}",
-            "secondary",
-            wrap=True,
-        )
-        metadata.setToolTip(location)
-        content.addWidget(metadata)
+        content.addWidget(CardLabel(" ".join(found.raw_description.split())))
+        content.addWidget(CardLabel(f"拾得时间  {found_time}"))
+        content.addWidget(CardLabel(f"拾得地点  {found.location or '地点未填写'}"))
         row.addLayout(content, 1)
         return card
 
 
-def run_pyside_app(config: AppConfig) -> int:
+class Desktop:
+    """切换账号时重建工作台，不保留上一位用户的查询和匹配结果。"""
+
+    def __init__(self, config: AppConfig, theme: FluentTheme, *, demo: bool = False):
+        self.config = config
+        self.theme = theme
+        self.demo = demo
+        self.window = None
+        self.accounts = Accounts.open(config.resolved_paths().database_file)
+        self.login = AccountDialog(
+            self.accounts, demo=demo, load_workspace=self._load_workspace
+        )
+        self.login.authenticated.connect(self._open)
+        if demo:
+            self.login.start_task(
+                "正在准备演示账号…", self.accounts.seed_demo, lambda _: self.login.set_mode("login")
+            )
+        elif self.accounts.auth.needs_setup():
+            self.login.set_mode("setup")
+
+    def _load_workspace(self):
+        return ValidationMatchingRuntime(
+            config=self.config, bundled_samples=self.demo or not DEFAULT_MANIFEST.exists(),
+            auth=self.accounts.auth, demo=self.demo,
+        )
+
+    def _open(self, user: User, runtime: ValidationMatchingRuntime) -> None:
+        self.window = MatchingWindow(
+            runtime, self.theme, accounts=self.accounts, user=user, demo=self.demo,
+        )
+        self.window.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
+        self.window.signed_out.connect(self._return_to_login)
+        self.window.show()
+        self.login.hide()
+
+    def _return_to_login(self, message: str) -> None:
+        self.login.set_mode("login")
+        if message:
+            self.login.notify(message, "success")
+        self.login.show()
+        self.window = None
+
+
+def run_pyside_app(config: AppConfig, *, demo: bool = False) -> int:
     app = QApplication.instance() or QApplication([])
     app.setApplicationName("校园寻物通")
-    theme = PaperTheme(app)
+    theme = FluentTheme(app)
     theme.apply()
     try:
-        runtime = ValidationMatchingRuntime(
-            config=config, bundled_samples=not DEFAULT_MANIFEST.exists()
-        )
-        window = MatchingWindow(runtime, theme)
+        desktop = Desktop(config, theme, demo=demo)
     except (AppError, OSError, ValueError, KeyError, TypeError) as exc:
         LOGGER.exception("桌面工作台启动失败")
-        QMessageBox.critical(None, "启动失败", str(exc))
+        ActionDialog(None, "启动失败", str(exc)).exec()
         return 2
-    window.show()
+    desktop.login.show()
     return int(app.exec())

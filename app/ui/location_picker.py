@@ -7,22 +7,25 @@ import re
 from functools import cache
 
 from PySide6.QtCore import QPointF, Qt, Signal
-from PySide6.QtGui import QBrush, QColor, QPainter, QPen, QPolygonF
+from PySide6.QtGui import QBrush, QPainter, QPen, QPolygonF
 from PySide6.QtWidgets import (
     QComboBox,
-    QDialog,
     QFormLayout,
     QGraphicsScene,
     QGraphicsView,
+    QGridLayout,
     QHBoxLayout,
     QLabel,
+    QListView,
     QPushButton,
     QVBoxLayout,
     QWidget,
 )
 
 from app.core.paths import PROJECT_ROOT
-from app.ui.theme import SM
+from app.ui.common.backdrop import FluentDialog
+from app.ui.common.icons import icon
+from app.ui.theme import MD, SM, XL
 
 CATALOG_DIR = PROJECT_ROOT / "docs" / "reference" / "campus_location_demo"
 
@@ -54,11 +57,17 @@ class CampusMap(QGraphicsView):
         palette = self.palette()
         pen = QPen(palette.mid().color())
         pen.setCosmetic(True)
-        self._normal_brush = palette.alternateBase()
-        self._normal_pen = pen
-        self._selected_brush = QBrush(QColor("#79C782"))
-        self._selected_pen = QPen(QColor("#31753B"), 2)
+        accent = palette.accent().color()
+        self._normal_pen = QPen(accent, 1.4)
+        self._normal_pen.setCosmetic(True)
+        self._selected_brush = QBrush(accent)
+        self._selected_pen = QPen(palette.text().color(), 2)
         self._selected_pen.setCosmetic(True)
+        accent.setAlphaF(0.26)
+        self._normal_brush = QBrush(accent)
+        muted = palette.text().color()
+        muted.setAlphaF(0.06)
+        inactive_brush = QBrush(muted)
         self._place_features = {}
         boundary = _polygon(campus["boundary"])
         scene.addPolygon(boundary, pen, palette.base())
@@ -73,16 +82,16 @@ class CampusMap(QGraphicsView):
                 scene.addLine(start[0], -start[1], end[0], -end[1], road_pen)
         for building in campus["buildings"]:
             if building["id"] not in place_ids:
-                scene.addPolygon(_polygon(building["polygon"]), pen, palette.alternateBase())
+                scene.addPolygon(_polygon(building["polygon"]), pen, inactive_brush)
         for place in campus["places"]:
             if "polygon" in place:
                 feature = scene.addPolygon(
-                    _polygon(place["polygon"]), pen, self._normal_brush
+                    _polygon(place["polygon"]), self._normal_pen, self._normal_brush
                 )
             elif "position" in place:
                 x, y = place["position"]
                 feature = scene.addEllipse(
-                    x - 9, -y - 9, 18, 18, pen, self._normal_brush
+                    x - 9, -y - 9, 18, 18, self._normal_pen, self._normal_brush
                 )
             else:
                 continue
@@ -113,10 +122,9 @@ class CampusMap(QGraphicsView):
     def mouseReleaseEvent(self, event):
         if event.button() == Qt.MouseButton.LeftButton:
             for feature in self.items(event.position().toPoint()):
-                if place_id := feature.data(0):
-                    if self.set_previewed_place(place_id):
-                        self.place_previewed.emit(place_id)
-                        return
+                if (place_id := feature.data(0)) and self.set_previewed_place(place_id):
+                    self.place_previewed.emit(place_id)
+                    return
         super().mouseReleaseEvent(event)
 
 
@@ -125,7 +133,7 @@ def _polygon(points: list) -> QPolygonF:
 
 
 class LocationPicker(QWidget):
-    def __init__(self) -> None:
+    def __init__(self, *, wide=False) -> None:
         super().__init__()
         self.campuses = {
             campus["id"]: campus
@@ -140,28 +148,44 @@ class LocationPicker(QWidget):
         self.place_combo.setMinimumContentsLength(10)
         self.floor_combo = QComboBox()
         self.room_combo = QComboBox()
+        for combo in (self.campus_combo, self.place_combo, self.floor_combo, self.room_combo):
+            combo.setView(QListView())
+            combo.setMaxVisibleItems(10)
         self.room_combo.setEditable(True)
         self.room_combo.setInsertPolicy(QComboBox.InsertPolicy.NoInsert)
         self.room_combo.lineEdit().setPlaceholderText("选择目录教室或手动输入")
 
-        form = QFormLayout(self)
+        form = QGridLayout(self) if wide else QFormLayout(self)
         form.setContentsMargins(0, 0, 0, 0)
         form.setSpacing(SM)
-        map_button = QPushButton("校区地图")
+        map_button = QPushButton(icon("map"), "校区地图")
         map_button.clicked.connect(self._show_map)
         campus_row = QHBoxLayout()
+        campus_row.setSpacing(SM)
         campus_row.addWidget(self.campus_combo, 1)
         campus_row.addWidget(map_button)
-        form.addRow("校区", campus_row)
+        if wide:
+            form.addWidget(QLabel("校区"), 0, 0)
+            form.addLayout(campus_row, 1, 0)
+            form.setHorizontalSpacing(MD)
+            form.setColumnStretch(0, 1)
+            form.setColumnStretch(1, 1)
+        else:
+            form.addRow("校区", campus_row)
         self.campus_combo.setAccessibleName("校区")
-        for name, combo in (
+        for index, (name, combo) in enumerate((
             ("建筑 / 地点", self.place_combo), ("楼层", self.floor_combo),
             ("房间 / 教室", self.room_combo),
-        ):
+        ), start=1):
             label = QLabel(name)
             label.setBuddy(combo)
             combo.setAccessibleName(name)
-            form.addRow(label, combo)
+            if wide:
+                row, col = divmod(index, 2)
+                form.addWidget(label, 2 * row, col)
+                form.addWidget(combo, 2 * row + 1, col)
+            else:
+                form.addRow(label, combo)
 
         for campus_id, campus in self.campuses.items():
             self.campus_combo.addItem(campus["name"], campus_id)
@@ -233,16 +257,18 @@ class LocationPicker(QWidget):
         campus_id = self.campus_combo.currentData()
         campus = next(entry for entry in geometry["campuses"] if entry["id"] == campus_id)
         place = self.place_combo.currentData()
-        dialog = QDialog(self)
+        dialog = FluentDialog(self)
         dialog.setWindowTitle(f"{campus['name']} · 校区地图")
         dialog.resize(640, 540)
         layout = QVBoxLayout(dialog)
+        layout.setContentsMargins(XL, XL, XL, XL)
+        layout.setSpacing(MD)
 
         selected_id = place["id"] if place else None
         selected_label = QLabel(
             f"地图预选：{place.get('display_name') or place['name']}"
             if place
-            else "点击地图上的地点预选，绿色标记后点确认写入表单。"
+            else "绿色区域和标记可选，灰色建筑不可选。"
         )
         selected_label.setWordWrap(True)
         layout.addWidget(selected_label)
@@ -287,6 +313,7 @@ class LocationPicker(QWidget):
         actions.addWidget(confirm_button)
         layout.addLayout(actions)
         dialog.exec()
+        dialog.deleteLater()
 
     def value(self) -> str:
         place = self.place_combo.currentData()

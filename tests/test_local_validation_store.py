@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import sqlite3
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -18,6 +19,27 @@ def _store(tmp_path: Path) -> LocalValidationStore:
         tmp_path / "local_validation" / "records.db",
         tmp_path / "local_validation" / "images",
     )
+
+
+def test_existing_archive_preserves_unattributed_records(tmp_path):
+    path = tmp_path / "legacy.db"
+    with sqlite3.connect(path) as db:
+        db.execute(
+            """CREATE TABLE local_validation_found_records (
+               id INTEGER PRIMARY KEY, display_id TEXT, title TEXT, description TEXT,
+               image_name TEXT, found_at TEXT, location TEXT, created_at TEXT)"""
+        )
+        db.execute(
+            """INSERT INTO local_validation_found_records VALUES
+               (7, 'OLD', '伞', '黑色长柄伞', 'umbrella.jpg',
+                '2026-12-10T09:00:00+08:00', '图书馆', '2026-12-10T09:00:00+08:00')"""
+        )
+    db.close()
+    for _ in range(2):
+        store = LocalValidationStore(path, tmp_path / "images")
+        record = store.get_record(7)
+        assert record.title == "伞"
+        assert record.finder_id is None
 
 
 def test_seeded_and_published_records_persist_after_reopen(tmp_path: Path) -> None:

@@ -148,7 +148,7 @@ class StartupChecker:
             return CheckResult(
                 "数据库",
                 STATUS_WARNING,
-                f"尚未初始化：{database}（请运行 python scripts/init_project.py）",
+                f"尚未初始化：{database}（启动桌面应用时自动创建）",
             )
         try:
             with sqlite3.connect(database) as connection:
