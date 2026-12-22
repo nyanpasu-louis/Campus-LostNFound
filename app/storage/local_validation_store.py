@@ -1,7 +1,6 @@
 """SQLite-backed record store for the local matching workbench.
 
-This store keeps the week-two desktop prototype runnable without the unfinished
-account and claim workflows. Records and copied photos live under the configured
+Records and copied photos live under the configured
 local data directory and remain available after the application is restarted.
 """
 
@@ -15,6 +14,7 @@ from uuid import uuid4
 
 from app.ai.image_processor import ImageProcessor
 from app.core.exceptions import FileStorageError, ValidationError
+from app.core.validators import validate_description, validate_optional_text
 from app.storage.database import Database
 
 
@@ -29,6 +29,7 @@ class LocalFoundRecord:
     image_path: Path
     found_at: datetime
     location: str
+    finder_id: int | None = None
 
 
 class LocalValidationStore:
@@ -59,10 +60,18 @@ class LocalValidationStore:
                 image_name TEXT NOT NULL,
                 found_at TEXT NOT NULL,
                 location TEXT NOT NULL,
-                created_at TEXT NOT NULL
+                created_at TEXT NOT NULL,
+                finder_id INTEGER
             )
             """
         )
+        # Existing workbench archives and samples have no known publisher.
+        with self._database.transaction() as db:
+            columns = db.execute("PRAGMA table_info(local_validation_found_records)")
+            if "finder_id" not in {row["name"] for row in columns}:
+                db.execute(
+                    "ALTER TABLE local_validation_found_records ADD COLUMN finder_id INTEGER"
+                )
 
     @property
     def database_path(self) -> Path:
@@ -75,7 +84,7 @@ class LocalValidationStore:
     def list_records(self) -> list[LocalFoundRecord]:
         rows = self._database.query_all(
             """
-            SELECT id, display_id, title, description, image_name, found_at, location
+            SELECT id, display_id, title, description, image_name, found_at, location, finder_id
             FROM local_validation_found_records
             ORDER BY id
             """
@@ -120,14 +129,11 @@ class LocalValidationStore:
         image_path: str | Path,
         found_at: datetime,
         location: str,
+        finder_id: int | None = None,
     ) -> LocalFoundRecord:
-        title = title.strip()
-        description = description.strip()
-        location = location.strip()
-        if not title:
-            raise ValidationError("请填写物品名称。")
-        if not description:
-            raise ValidationError("请填写物品描述。")
+        title = validate_description(title, field="物品名称", max_length=100)
+        description = validate_description(description, field="物品描述")
+        location = validate_optional_text(location, field="拾得地点")
         if not location:
             raise ValidationError("请选择拾得地点。")
         if found_at.tzinfo is None:
@@ -139,8 +145,9 @@ class LocalValidationStore:
             record_id = self._database.execute_insert(
                 """
                 INSERT INTO local_validation_found_records
-                    (display_id, title, description, image_name, found_at, location, created_at)
-                VALUES (?, ?, ?, ?, ?, ?, ?)
+                    (display_id, title, description, image_name, found_at, location,
+                     created_at, finder_id)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     display_id,
@@ -150,6 +157,7 @@ class LocalValidationStore:
                     found_at.isoformat(),
                     location,
                     datetime.now().astimezone().isoformat(),
+                    finder_id,
                 ),
             )
         except Exception:
@@ -163,7 +171,7 @@ class LocalValidationStore:
     def get_record(self, record_id: int) -> LocalFoundRecord | None:
         row = self._database.query_one(
             """
-            SELECT id, display_id, title, description, image_name, found_at, location
+            SELECT id, display_id, title, description, image_name, found_at, location, finder_id
             FROM local_validation_found_records
             WHERE id = ?
             """,
@@ -224,6 +232,7 @@ class LocalValidationStore:
             image_path=image_path,
             found_at=datetime.fromisoformat(str(row["found_at"])),
             location=str(row["location"]),
+            finder_id=row["finder_id"],
         )
 
 

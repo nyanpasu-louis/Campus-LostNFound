@@ -35,6 +35,8 @@ def test_bundled_query_ranks_candidates_without_model(tmp_path, config_file, mon
         window.resize(780, 590)
         app.processEvents()
         assert window.query_form.isVisible() and window.results.isVisible()
+        assert window.empty_state.isVisible()
+        assert not window.mica_active  # No Windows compositor on the offscreen backend.
         assert window.width() == 780
         assert window.split.width() == window.centralWidget().width()
         assert window.split.geometry().bottom() == window.centralWidget().rect().bottom()
@@ -60,6 +62,7 @@ def test_bundled_query_ranks_candidates_without_model(tmp_path, config_file, mon
             QTest.qWait(20)
         assert window.worker is None
         assert window.results.count() == len(runtime.found_items)
+        assert not window.empty_state.isVisible()
         assert "银色保温瓶" in window.results.item(0).text()
         first_card = window.results.itemWidget(window.results.item(0))
         title_label = first_card.findChild(widgets.QLabel, "candidateTitle")
@@ -68,7 +71,9 @@ def test_bundled_query_ranks_candidates_without_model(tmp_path, config_file, mon
         assert window.date.font().families()[0] == theme.display_family
         assert not window.details_panel.isVisible()
         window.results.setCurrentRow(0)
+        app.processEvents()
         assert window.details_panel.isVisible()
+        assert window.results.geometry().bottom() < window.details_panel.geometry().top()
         assert "排序分" in window.explanation.toPlainText()
         assert "没有模型相似度分" in window.explanation.toPlainText()
         assert "最终排序分" in window.explanation.toPlainText()
@@ -82,8 +87,25 @@ def test_bundled_query_ranks_candidates_without_model(tmp_path, config_file, mon
         app.processEvents()
         assert window.results.viewport().width() > compact_card_width
         assert window.results.itemWidget(window.results.item(0)).width() > compact_card_width
+        window.archive_action.trigger()
+        window.found_list.setFocus()
+        app.processEvents()
+        assert window.found_list.viewport().geometry().top() > 0
+        assert window.found_list.bar.isVisible()
+        assert 240 <= window.archive_dock.width() <= 280
+        assert 360 <= window.query_page.width() <= 440
+        first = window.results.item(0)
+        assert first_card.width() == window.results.visualItemRect(first).width()
+        assert first_card.geometry().right() < window.results.viewport().width()
         window.dark_mode_action.trigger()
         assert window.dark_mode_action.isChecked()
+        assert window.appearance.accessibleName() == "切换到浅色主题"
+        assert app.palette().accent().color().name() == "#91d8ba"
+        assert app.palette().window().color().name() == "#202020"
+        window.appearance.click()
+        assert not theme.dark
+        assert app.palette().accent().color().name() == "#146652"
+        assert window.date.font().families()[0] == theme.display_family
         assert window.results.count() == len(runtime.found_items)
     finally:
         if window.worker is not None:
@@ -123,8 +145,14 @@ def test_publish_dialog_saves_and_adds_searchable_found_record(
         dialog.title_input.setText("紫色数据线")
         dialog.description_input.setPlainText("紫色编织 USB-C 充电线，带白色理线带")
         image_path = project_root / "tests" / "fixtures" / "matching" / "thermos.jpg"
-        dialog.selected_image_path = image_path
-        dialog.image_path_input.setText(image_path.name)
+        monkeypatch.setattr(
+            widgets.QFileDialog, "getOpenFileName", lambda *_: (str(image_path), "")
+        )
+        dialog.photo_tile.click()
+        assert dialog.selected_image_path == image_path
+        assert dialog.image_path_input.text() == image_path.name
+        assert not dialog.photo_tile.icon().isNull()
+        assert dialog.photo_tile.toolTip() == "点击更换照片"
         dialog.buttons.button(
             widgets.QDialogButtonBox.StandardButton.Save
         ).click()

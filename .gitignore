@@ -43,3 +43,4 @@ data/clipcn/*.pt
 
 # 仅使用本机有权使用的 Anthropic Serif 字体副本
 app/fonts/AnthropicSerif-Display-Regular-Static.otf
+data/AnthropicSerif-Display-Regular-Static.otf

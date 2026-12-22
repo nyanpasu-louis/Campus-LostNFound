@@ -23,11 +23,13 @@ from app.core.paths import (
     PROJECT_ROOT,
     iter_model_weight_files,
 )
+from app.core.validators import validate_description, validate_optional_text
 from app.models.found_item import FoundItem
 from app.models.matching import MatchQuery, MatchResult
 from app.models.user import User
+from app.services.auth_service import AuthService
 from app.services.matching_service import MatchingService
-from app.services.permission_service import PermissionService
+from app.services.permission_service import Action, PermissionService
 from app.storage.local_validation_store import LocalFoundRecord, LocalValidationStore
 
 WORKSPACE_ROOT = PROJECT_ROOT.parent
@@ -36,6 +38,8 @@ DEFAULT_FUSION_MODEL = PROJECT_ROOT / "data" / "models" / "modality_fusion.json"
 DEFAULT_LOCAL_WEIGHTS = DEFAULT_WORKSPACE_CLIP_WEIGHTS
 DEMO_QUERY_TIME = "2026-11-26T14:00:00+08:00"
 DEMO_PLACE_ID = "way/399008979"
+# Unknown publishers cannot collide with SQLite rowids.
+UNKNOWN_FINDER = 2**63
 
 
 def _bundled_manifest() -> dict[str, Any]:
@@ -102,7 +106,10 @@ class ValidationMatchingRuntime:
         manifest_path: Path = DEFAULT_MANIFEST,
         fusion_model_path: Path = DEFAULT_FUSION_MODEL,
         bundled_samples: bool = False,
+        auth: AuthService | None = None,
+        demo: bool = False,
     ) -> None:
+        self.auth = auth
         self.bundled_samples = bundled_samples
         self.manifest_path = None if bundled_samples else manifest_path.expanduser().resolve()
         if bundled_samples:
@@ -119,7 +126,7 @@ class ValidationMatchingRuntime:
 
         self.config = config or load_config()
         if (
-            not iter_model_weight_files(self.config.resolved_model_dir(PROJECT_ROOT))
+            not demo and not iter_model_weight_files(self.config.resolved_model_dir(PROJECT_ROOT))
             and DEFAULT_LOCAL_WEIGHTS.is_file()
         ):
             self.config = replace(
@@ -175,7 +182,7 @@ class ValidationMatchingRuntime:
                 raise FileNotFoundError(f"拾得者图片不存在：{found_path}")
             found_item = FoundItem(
                 id=item_id,
-                finder_id=2,
+                finder_id=item["finder_id"] or UNKNOWN_FINDER,
                 title=str(item["source_note"]),
                 raw_description=str(item["found_text"]),
                 location=str(item["found_location"]),
@@ -206,18 +213,24 @@ class ValidationMatchingRuntime:
             explainer=MatchingExplainer(self.config.matching),
             matching_config=matching_config,
         )
-        self.actor = User(
+        self._validation_actor = User(
             id=1,
             username="validation_owner",
             password_hash="local-validation-only",
             display_name="模拟失主",
         )
 
+    @property
+    def actor(self) -> User:
+        # Only standalone validation scripts omit the desktop session.
+        return self.auth.current_user() if self.auth else self._validation_actor
+
     @staticmethod
     def _manifest_item(record: LocalFoundRecord) -> dict[str, Any]:
         return {
             "id": record.display_id,
             "record_id": record.id,
+            "finder_id": record.finder_id,
             "source_note": record.title,
             "found_text": record.description,
             "found_at": record.found_at.isoformat(),
@@ -235,7 +248,10 @@ class ValidationMatchingRuntime:
         location: str,
     ) -> FoundItem:
         """Persist a found record and add it to the live matching candidate pool."""
+        actor = self.actor
+        PermissionService().require(actor, Action.PUBLISH_FOUND_ITEM)
         stored = self.store.add_record(
+            finder_id=actor.id if self.auth else None,
             title=title,
             description=description,
             image_path=image_path,
@@ -244,7 +260,7 @@ class ValidationMatchingRuntime:
         )
         found = FoundItem(
             id=stored.id,
-            finder_id=2,
+            finder_id=stored.finder_id or UNKNOWN_FINDER,
             title=stored.title,
             raw_description=stored.description,
             location=stored.location,
@@ -273,11 +289,12 @@ class ValidationMatchingRuntime:
         lost_at: datetime,
         location: str,
     ) -> MatchResult:
-        raw_text = raw_text.strip()
+        raw_text = validate_description(raw_text, field="物品描述", allow_empty=True)
+        location = validate_optional_text(location, field="遗失地点")
         image_paths = (image_path,) if image_path else ()
         if not raw_text and not image_paths:
             raise ValidationError("请填写失主描述，或上传失主图片。")
-        if not location.strip():
+        if not location:
             raise ValidationError("请选择失主遗失地点。")
         query = MatchQuery(
             raw_text=raw_text,
