@@ -31,6 +31,7 @@ data/features/*
 !data/features/.gitkeep
 data/models/*
 !data/models/.gitkeep
+!data/models/modality_fusion.json
 data/logs/*
 !data/logs/.gitkeep
 data/exports/*

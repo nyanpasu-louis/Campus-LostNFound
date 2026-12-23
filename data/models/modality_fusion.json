@@ -1,0 +1,61 @@
+{
+  "model_version": "standardized-logistic-modality-fusion-v2",
+  "feature_names": [
+    "image_to_image",
+    "image_to_text",
+    "text_to_image",
+    "text_to_text",
+    "available_image_to_image",
+    "available_image_to_text",
+    "available_text_to_image",
+    "available_text_to_text"
+  ],
+  "scaler": {
+    "mean": [
+      0.43775400966766725,
+      0.369848472333311,
+      0.7341281404286337,
+      0.799859053544602,
+      0.5,
+      0.5,
+      1.0,
+      1.0
+    ],
+    "scale": [
+      0.4383666012342454,
+      0.3700353670018913,
+      0.01849688223953777,
+      0.05234197565072646,
+      0.5,
+      0.5,
+      1e-08,
+      1e-08
+    ]
+  },
+  "linear_model": {
+    "coefficients": [
+      0.1578498199750257,
+      0.05250509689236385,
+      0.7419358518916076,
+      1.8478283868041105,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+    ],
+    "intercept": 0.0,
+    "class_weight": "balanced"
+  },
+  "training_metadata": {
+    "source_workbook": "文件收集表（收集结果）.xlsx",
+    "unique_objects": 40,
+    "pair_rows": 3200,
+    "positive_rows": 80,
+    "negative_rows": 3120,
+    "pairwise_preferences": 3120,
+    "synthetic_data": true,
+    "seed": 42,
+    "group_cross_validation_folds": 5,
+    "weights_sha256": "b196ee3ee528b70be1158ab1aafb1d2f1c801ad2d9ffb3bae31b0d305f82fc88"
+  }
+}
