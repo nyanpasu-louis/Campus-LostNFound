@@ -59,6 +59,7 @@ from app.ui.pages.accounts import AccountDialog, role_name
 from app.ui.pages.user_admin import UserAdminDialog
 from app.ui.theme import LG, MD, SM, XL, FluentTheme
 from app.ui.validation_matching import (
+    DEMO_MANIFEST,
     DEFAULT_MANIFEST,
     DEMO_PLACE_ID,
     DEMO_QUERY_TIME,
@@ -973,8 +974,15 @@ class Desktop:
             self.login.set_mode("setup")
 
     def _load_workspace(self):
+        manifest_path = (
+            DEMO_MANIFEST
+            if self.demo and DEMO_MANIFEST.is_file()
+            else DEFAULT_MANIFEST
+        )
         return ValidationMatchingRuntime(
-            config=self.config, bundled_samples=self.demo or not DEFAULT_MANIFEST.exists(),
+            config=self.config,
+            manifest_path=manifest_path,
+            bundled_samples=not manifest_path.is_file(),
             auth=self.accounts.auth, demo=self.demo,
         )
 

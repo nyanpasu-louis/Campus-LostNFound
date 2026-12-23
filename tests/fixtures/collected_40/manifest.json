@@ -1,0 +1,367 @@
+{
+  "schema_version": 1,
+  "item_count": 40,
+  "data_note": "描述由收集备注整理，拾得时间和地点为模拟字段，照片为团队采集的拾得侧样本。",
+  "items": [
+    {
+      "id": "OBJ001",
+      "record_id": 1001,
+      "source_note": "黑色鼠标",
+      "found_text": "拾得物品的主要特征是黑色鼠标，照片可供进一步确认。",
+      "found_at": "2026-12-05T04:00+08:00",
+      "found_location": "西土城路校区可信网络通信协同创新中心（创新楼）",
+      "found_image_path": "tests/fixtures/collected_40/images/OBJ001.png"
+    },
+    {
+      "id": "OBJ002",
+      "record_id": 1002,
+      "source_note": "红色折叠雨伞",
+      "found_text": "招领物品外观备注：红色折叠雨伞，可联系拾得者进一步核验。",
+      "found_at": "2026-12-01T10:00+08:00",
+      "found_location": "西土城路校区接诉即办",
+      "found_image_path": "tests/fixtures/collected_40/images/OBJ002.png"
+    },
+    {
+      "id": "OBJ003",
+      "record_id": 1003,
+      "source_note": "粉色笔记本",
+      "found_text": "我在校园里捡到一件物品，外观备注为粉色笔记本，可由失主补充核验。",
+      "found_at": "2026-12-03T10:00+08:00",
+      "found_location": "沙河校区人文学院楼",
+      "found_image_path": "tests/fixtures/collected_40/images/OBJ003.png"
+    },
+    {
+      "id": "OBJ004",
+      "record_id": 1004,
+      "source_note": "蓝色文件夹",
+      "found_text": "拾得物品的主要特征是蓝色文件夹，照片可供进一步确认。",
+      "found_at": "2026-12-04T08:00+08:00",
+      "found_location": "沙河校区食堂",
+      "found_image_path": "tests/fixtures/collected_40/images/OBJ004.png"
+    },
+    {
+      "id": "OBJ005",
+      "record_id": 1005,
+      "source_note": "黑色细框眼镜",
+      "found_text": "招领物品外观备注：黑色细框眼镜，可联系拾得者进一步核验。",
+      "found_at": "2026-12-04T03:00+08:00",
+      "found_location": "西土城路校区11号楼",
+      "found_image_path": "tests/fixtures/collected_40/images/OBJ005.jpg"
+    },
+    {
+      "id": "OBJ006",
+      "record_id": 1006,
+      "source_note": "浅蓝色保温杯",
+      "found_text": "我在校园里捡到一件物品，外观备注为浅蓝色保温杯，可由失主补充核验。",
+      "found_at": "2026-12-04T23:00+08:00",
+      "found_location": "沙河校区学术报告厅",
+      "found_image_path": "tests/fixtures/collected_40/images/OBJ006.jpg"
+    },
+    {
+      "id": "OBJ007",
+      "record_id": 1007,
+      "source_note": "红色数据线",
+      "found_text": "拾得物品的主要特征是红色数据线，照片可供进一步确认。",
+      "found_at": "2026-12-04T16:00+08:00",
+      "found_location": "沙河校区保卫处",
+      "found_image_path": "tests/fixtures/collected_40/images/OBJ007.jpg"
+    },
+    {
+      "id": "OBJ008",
+      "record_id": 1008,
+      "source_note": "木质梳子",
+      "found_text": "招领物品外观备注：木质梳子，可联系拾得者进一步核验。",
+      "found_at": "2026-12-04T06:00+08:00",
+      "found_location": "西土城路校区16号楼",
+      "found_image_path": "tests/fixtures/collected_40/images/OBJ008.jpg"
+    },
+    {
+      "id": "OBJ009",
+      "record_id": 1009,
+      "source_note": "黑色剪刀",
+      "found_text": "我在校园里捡到一件物品，外观备注为黑色剪刀，可由失主补充核验。",
+      "found_at": "2026-12-03T15:00+08:00",
+      "found_location": "西土城路校区留学生1号公寓",
+      "found_image_path": "tests/fixtures/collected_40/images/OBJ009.jpg"
+    },
+    {
+      "id": "OBJ010",
+      "record_id": 1010,
+      "source_note": "蓝色订书机",
+      "found_text": "拾得物品的主要特征是蓝色订书机，照片可供进一步确认。",
+      "found_at": "2026-12-03T13:00+08:00",
+      "found_location": "沙河校区教工食堂",
+      "found_image_path": "tests/fixtures/collected_40/images/OBJ010.jpg"
+    },
+    {
+      "id": "OBJ011",
+      "record_id": 1011,
+      "source_note": "银色 U 盘",
+      "found_text": "招领物品外观备注：银色 U 盘，可联系拾得者进一步核验。",
+      "found_at": "2026-12-02T13:00+08:00",
+      "found_location": "沙河校区雁北园6号楼（E）",
+      "found_image_path": "tests/fixtures/collected_40/images/OBJ011.jpg"
+    },
+    {
+      "id": "OBJ012",
+      "record_id": 1012,
+      "source_note": "钥匙串（带头盔挂饰）",
+      "found_text": "我在校园里捡到一件物品，外观备注为钥匙串（带头盔挂饰），可由失主补充核验。",
+      "found_at": "2026-12-01T13:00+08:00",
+      "found_location": "西土城路校区10号楼",
+      "found_image_path": "tests/fixtures/collected_40/images/OBJ012.jpg"
+    },
+    {
+      "id": "OBJ013",
+      "record_id": 1013,
+      "source_note": "浅蓝色无线鼠标",
+      "found_text": "拾得物品的主要特征是浅蓝色无线鼠标，照片可供进一步确认。",
+      "found_at": "2026-12-02T19:00+08:00",
+      "found_location": "沙河校区雁南园5号楼（S6）",
+      "found_image_path": "tests/fixtures/collected_40/images/OBJ013.jpg"
+    },
+    {
+      "id": "OBJ014",
+      "record_id": 1014,
+      "source_note": "白色耳机",
+      "found_text": "招领物品外观备注：白色耳机，可联系拾得者进一步核验。",
+      "found_at": "2026-12-04T09:00+08:00",
+      "found_location": "西土城路校区基建修缮部",
+      "found_image_path": "tests/fixtures/collected_40/images/OBJ014.jpg"
+    },
+    {
+      "id": "OBJ015",
+      "record_id": 1015,
+      "source_note": "透明修正带",
+      "found_text": "我在校园里捡到一件物品，外观备注为透明修正带，可由失主补充核验。",
+      "found_at": "2026-12-04T20:00+08:00",
+      "found_location": "沙河校区食堂",
+      "found_image_path": "tests/fixtures/collected_40/images/OBJ015.png"
+    },
+    {
+      "id": "OBJ016",
+      "record_id": 1016,
+      "source_note": "黑色按动圆珠笔",
+      "found_text": "拾得物品的主要特征是黑色按动圆珠笔，照片可供进一步确认。",
+      "found_at": "2026-12-03T21:00+08:00",
+      "found_location": "沙河校区教学实验综合楼S楼3层319室",
+      "found_image_path": "tests/fixtures/collected_40/images/OBJ016.png"
+    },
+    {
+      "id": "OBJ017",
+      "record_id": 1017,
+      "source_note": "紫色有线耳机",
+      "found_text": "招领物品外观备注：紫色有线耳机，可联系拾得者进一步核验。",
+      "found_at": "2026-12-03T01:00+08:00",
+      "found_location": "西土城路校区经管楼2层227室",
+      "found_image_path": "tests/fixtures/collected_40/images/OBJ017.png"
+    },
+    {
+      "id": "OBJ018",
+      "record_id": 1018,
+      "source_note": "黑色钱包",
+      "found_text": "我在校园里捡到一件物品，外观备注为黑色钱包，可由失主补充核验。",
+      "found_at": "2026-12-04T21:00+08:00",
+      "found_location": "西土城路校区学生发展中心",
+      "found_image_path": "tests/fixtures/collected_40/images/OBJ018.png"
+    },
+    {
+      "id": "OBJ019",
+      "record_id": 1019,
+      "source_note": "白色玩偶",
+      "found_text": "拾得物品的主要特征是白色玩偶，照片可供进一步确认。",
+      "found_at": "2026-12-02T15:00+08:00",
+      "found_location": "西土城路校区北邮体育馆",
+      "found_image_path": "tests/fixtures/collected_40/images/OBJ019.png"
+    },
+    {
+      "id": "OBJ020",
+      "record_id": 1020,
+      "source_note": "黑色计算器",
+      "found_text": "招领物品外观备注：黑色计算器，可联系拾得者进一步核验。",
+      "found_at": "2026-12-01T15:00+08:00",
+      "found_location": "西土城路校区教二楼3层313室",
+      "found_image_path": "tests/fixtures/collected_40/images/OBJ020.png"
+    },
+    {
+      "id": "OBJ021",
+      "record_id": 1021,
+      "source_note": "浅棕色充电宝",
+      "found_text": "我在校园里捡到一件物品，外观备注为浅棕色充电宝，可由失主补充核验。",
+      "found_at": "2026-12-01T22:00+08:00",
+      "found_location": "西土城路校区15号楼",
+      "found_image_path": "tests/fixtures/collected_40/images/OBJ021.png"
+    },
+    {
+      "id": "OBJ022",
+      "record_id": 1022,
+      "source_note": "红色按动圆珠笔",
+      "found_text": "拾得物品的主要特征是红色按动圆珠笔，照片可供进一步确认。",
+      "found_at": "2026-12-01T20:00+08:00",
+      "found_location": "沙河校区雁北园1号楼（A）",
+      "found_image_path": "tests/fixtures/collected_40/images/OBJ022.png"
+    },
+    {
+      "id": "OBJ023",
+      "record_id": 1023,
+      "source_note": "黄色荧光笔",
+      "found_text": "招领物品外观备注：黄色荧光笔，可联系拾得者进一步核验。",
+      "found_at": "2026-12-02T08:00+08:00",
+      "found_location": "西土城路校区25号楼",
+      "found_image_path": "tests/fixtures/collected_40/images/OBJ023.png"
+    },
+    {
+      "id": "OBJ024",
+      "record_id": 1024,
+      "source_note": "钢尺",
+      "found_text": "我在校园里捡到一件物品，外观备注为钢尺，可由失主补充核验。",
+      "found_at": "2026-12-04T13:00+08:00",
+      "found_location": "西土城路校区学生发展中心",
+      "found_image_path": "tests/fixtures/collected_40/images/OBJ024.png"
+    },
+    {
+      "id": "OBJ025",
+      "record_id": 1025,
+      "source_note": "黑色手表",
+      "found_text": "拾得物品的主要特征是黑色手表，照片可供进一步确认。",
+      "found_at": "2026-12-03T17:00+08:00",
+      "found_location": "沙河校区雁南园5号楼（S6）",
+      "found_image_path": "tests/fixtures/collected_40/images/OBJ025.png"
+    },
+    {
+      "id": "OBJ026",
+      "record_id": 1026,
+      "source_note": "红色手串",
+      "found_text": "招领物品外观备注：红色手串，可联系拾得者进一步核验。",
+      "found_at": "2026-12-02T14:00+08:00",
+      "found_location": "沙河校区雁西园6号楼",
+      "found_image_path": "tests/fixtures/collected_40/images/OBJ026.png"
+    },
+    {
+      "id": "OBJ027",
+      "record_id": 1027,
+      "source_note": "粉色水晶手链",
+      "found_text": "我在校园里捡到一件物品，外观备注为粉色水晶手链，可由失主补充核验。",
+      "found_at": "2026-12-02T01:00+08:00",
+      "found_location": "沙河校区雁西园6号楼",
+      "found_image_path": "tests/fixtures/collected_40/images/OBJ027.png"
+    },
+    {
+      "id": "OBJ028",
+      "record_id": 1028,
+      "source_note": "蓝黑色平板",
+      "found_text": "拾得物品的主要特征是蓝黑色平板，照片可供进一步确认。",
+      "found_at": "2026-12-02T08:00+08:00",
+      "found_location": "西土城路校区北京中仁中医医院",
+      "found_image_path": "tests/fixtures/collected_40/images/OBJ028.png"
+    },
+    {
+      "id": "OBJ029",
+      "record_id": 1029,
+      "source_note": "彩色记事本",
+      "found_text": "招领物品外观备注：彩色记事本，可联系拾得者进一步核验。",
+      "found_at": "2026-12-05T07:00+08:00",
+      "found_location": "西土城路校区综合服务楼",
+      "found_image_path": "tests/fixtures/collected_40/images/OBJ029.png"
+    },
+    {
+      "id": "OBJ030",
+      "record_id": 1030,
+      "source_note": "黄色便利贴",
+      "found_text": "我在校园里捡到一件物品，外观备注为黄色便利贴，可由失主补充核验。",
+      "found_at": "2026-12-03T02:00+08:00",
+      "found_location": "西土城路校区2号楼（地图点位 1）",
+      "found_image_path": "tests/fixtures/collected_40/images/OBJ030.png"
+    },
+    {
+      "id": "OBJ031",
+      "record_id": 1031,
+      "source_note": "黑色剪刀",
+      "found_text": "拾得物品的主要特征是黑色剪刀，照片可供进一步确认。",
+      "found_at": "2026-12-04T15:00+08:00",
+      "found_location": "西土城路校区25号楼",
+      "found_image_path": "tests/fixtures/collected_40/images/OBJ031.png"
+    },
+    {
+      "id": "OBJ032",
+      "record_id": 1032,
+      "source_note": "白色按动圆珠笔",
+      "found_text": "招领物品外观备注：白色按动圆珠笔，可联系拾得者进一步核验。",
+      "found_at": "2026-12-01T08:00+08:00",
+      "found_location": "沙河校区雁南园3号楼（S4）",
+      "found_image_path": "tests/fixtures/collected_40/images/OBJ032.png"
+    },
+    {
+      "id": "OBJ033",
+      "record_id": 1033,
+      "source_note": "灰色鼠标",
+      "found_text": "我在校园里捡到一件物品，外观备注为灰色鼠标，可由失主补充核验。",
+      "found_at": "2026-12-03T00:00+08:00",
+      "found_location": "西土城路校区学生1号公寓",
+      "found_image_path": "tests/fixtures/collected_40/images/OBJ033.png"
+    },
+    {
+      "id": "OBJ034",
+      "record_id": 1034,
+      "source_note": "灰色键盘",
+      "found_text": "拾得物品的主要特征是灰色键盘，照片可供进一步确认。",
+      "found_at": "2026-12-01T12:00+08:00",
+      "found_location": "西土城路校区科研楼",
+      "found_image_path": "tests/fixtures/collected_40/images/OBJ034.png"
+    },
+    {
+      "id": "OBJ035",
+      "record_id": 1035,
+      "source_note": "黑色帽子",
+      "found_text": "招领物品外观备注：黑色帽子，可联系拾得者进一步核验。",
+      "found_at": "2026-12-01T19:00+08:00",
+      "found_location": "沙河校区快递站",
+      "found_image_path": "tests/fixtures/collected_40/images/OBJ035.png"
+    },
+    {
+      "id": "OBJ036",
+      "record_id": 1036,
+      "source_note": "粉色保温杯",
+      "found_text": "我在校园里捡到一件物品，外观备注为粉色保温杯，可由失主补充核验。",
+      "found_at": "2026-12-04T03:00+08:00",
+      "found_location": "西土城路校区接诉即办",
+      "found_image_path": "tests/fixtures/collected_40/images/OBJ036.png"
+    },
+    {
+      "id": "OBJ037",
+      "record_id": 1037,
+      "source_note": "红色书",
+      "found_text": "拾得物品的主要特征是红色书，照片可供进一步确认。",
+      "found_at": "2026-12-02T04:00+08:00",
+      "found_location": "沙河校区校医院",
+      "found_image_path": "tests/fixtures/collected_40/images/OBJ037.png"
+    },
+    {
+      "id": "OBJ038",
+      "record_id": 1038,
+      "source_note": "蓝色书",
+      "found_text": "招领物品外观备注：蓝色书，可联系拾得者进一步核验。",
+      "found_at": "2026-12-03T11:00+08:00",
+      "found_location": "西土城路校区北京邮电大学学生餐厅",
+      "found_image_path": "tests/fixtures/collected_40/images/OBJ038.png"
+    },
+    {
+      "id": "OBJ039",
+      "record_id": 1039,
+      "source_note": "红色水杯",
+      "found_text": "我在校园里捡到一件物品，外观备注为红色水杯，可由失主补充核验。",
+      "found_at": "2026-12-05T03:00+08:00",
+      "found_location": "沙河校区理学院楼3层330室",
+      "found_image_path": "tests/fixtures/collected_40/images/OBJ039.png"
+    },
+    {
+      "id": "OBJ040",
+      "record_id": 1040,
+      "source_note": "黑色耳机",
+      "found_text": "拾得物品的主要特征是黑色耳机，照片可供进一步确认。",
+      "found_at": "2026-12-01T09:00+08:00",
+      "found_location": "西土城路校区保卫处",
+      "found_image_path": "tests/fixtures/collected_40/images/OBJ040.png"
+    }
+  ]
+}

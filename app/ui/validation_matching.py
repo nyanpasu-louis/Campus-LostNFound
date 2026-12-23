@@ -34,6 +34,7 @@ from app.storage.local_validation_store import LocalFoundRecord, LocalValidation
 
 WORKSPACE_ROOT = PROJECT_ROOT.parent
 DEFAULT_MANIFEST = PROJECT_ROOT / "data" / "local_validation" / "collected_items.json"
+DEMO_MANIFEST = PROJECT_ROOT / "tests" / "fixtures" / "collected_40" / "manifest.json"
 DEFAULT_FUSION_MODEL = PROJECT_ROOT / "data" / "models" / "modality_fusion.json"
 DEFAULT_LOCAL_WEIGHTS = DEFAULT_WORKSPACE_CLIP_WEIGHTS
 DEMO_QUERY_TIME = "2026-11-26T14:00:00+08:00"
@@ -72,7 +73,12 @@ def _bundled_manifest() -> dict[str, Any]:
 
 def resolve_workspace_path(value: str | Path) -> Path:
     path = Path(value)
-    return path.resolve() if path.is_absolute() else (WORKSPACE_ROOT / path).resolve()
+    if path.is_absolute():
+        return path.resolve()
+    project_path = (PROJECT_ROOT / path).resolve()
+    if project_path.is_file():
+        return project_path
+    return (WORKSPACE_ROOT / path).resolve()
 
 
 class _InMemoryFoundRepository:
@@ -307,6 +313,7 @@ class ValidationMatchingRuntime:
 
 
 __all__ = [
+    "DEMO_MANIFEST",
     "DEFAULT_FUSION_MODEL",
     "DEFAULT_MANIFEST",
     "ValidationMatchingRuntime",
