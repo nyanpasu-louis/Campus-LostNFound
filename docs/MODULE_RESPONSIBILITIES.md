@@ -54,6 +54,9 @@
 | `repositories/matching_repository.py` | 匹配运行与候选结果持久化 | `MatchingResultRepository` |
 | `repositories/log_repository.py` | 操作日志读写 | `LogRepository` |
 | `file_storage.py` | 图片路径生成、格式/大小校验、防目录穿越 | `ImageStorage` |
+| `backup.py` | SQLite 在线备份、备份校验、恢复 | `create_backup`、`validate_backup`、`restore_backup` |
+| `local_validation_store.py` | 旧版本地验证档案（保留用于迁移与回归测试） | `LocalValidationStore` |
+| `validation_archive.py` | 旧档案/清单导入统一 `found_items` | `ensure_archive_user`、`seed_found_items_from_manifest`、`migrate_local_validation_store` |
 
 **约束**：
 - 只有本层可以出现 SQL；
@@ -76,6 +79,8 @@
 | `matching_service.py` | 匹配任务编排与结果保存 | 仓储、候选筛选、特征提取、排序、解释 |
 | `claim_service.py` | 认领提交/审核/交还/取消 | 认领/寻物/招领仓储、权限、日志 |
 | `admin_service.py` | 用户管理、审计、备份恢复、导出 | 用户/日志仓储、`Database`、权限 |
+| `support.py` | 登录态校验、操作日志辅助 | `LogRepository` |
+| `accounts.py` | 桌面账号/管理员服务装配 | `AuthService`、`AdminService` |
 
 **约束**：
 - 所有权限判断必须在此层执行；

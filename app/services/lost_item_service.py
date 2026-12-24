@@ -1,17 +1,37 @@
-"""寻物信息业务服务骨架。"""
+"""寻物信息业务服务。
+
+职责：
+
+- 发布、查询、关闭寻物记录；
+- 校验图片路径（防目录穿越）与输入字段；
+- 通过 :class:`PermissionService` 做权限判断；
+- 关键动作写入操作日志。
+
+``LostItem`` 模型本身负责字段级不变量（标题长度、时间时区等），本层只做
+业务流程与状态流转。
+"""
 
 from __future__ import annotations
 
 from collections.abc import Sequence
 from datetime import datetime
+from pathlib import Path
 from typing import TYPE_CHECKING
 
+from app.core.exceptions import (
+    ClaimStateError,
+    ConflictError,
+    NotFoundError,
+    ValidationError,
+)
 from app.models.lost_item import LostItem, LostItemStatus
 from app.models.user import User
+from app.services.permission_service import Action, PermissionService
+from app.services.support import ensure_actor_id, record_operation
 
 if TYPE_CHECKING:  # pragma: no cover - 仅用于类型检查
-    from app.services.permission_service import PermissionService
     from app.storage.file_storage import ImageStorage
+    from app.storage.repositories.log_repository import LogRepository
     from app.storage.repositories.lost_repository import LostItemRepository
 
 
@@ -24,10 +44,12 @@ class LostItemService:
         image_storage: ImageStorage,
         *,
         permissions: PermissionService | None = None,
+        logs: LogRepository | None = None,
     ) -> None:
         self._repository = repository
         self._image_storage = image_storage
-        self._permissions = permissions
+        self._permissions = permissions or PermissionService()
+        self._logs = logs
 
     def publish(
         self,
@@ -40,19 +62,37 @@ class LostItemService:
         lost_at: datetime | None = None,
         image_paths: Sequence[str] = (),
     ) -> LostItem:
-        """发布寻物信息。
+        """发布寻物信息，状态初始为 ``open``。"""
+        self._permissions.require(actor, Action.PUBLISH_LOST_ITEM)
+        owner_id = ensure_actor_id(actor)
 
-        TODO(成员4)：
-        1. ``permissions.require(actor, Action.PUBLISH_LOST_ITEM)``；
-        2. 校验输入并保存图片（只存相对路径）；
-        3. 原始描述单独保存，LLM 结构化结果需用户确认后才写入；
-        4. 写入操作日志。
-        """
-        raise NotImplementedError("TODO(成员4)：实现寻物信息发布")
+        item = LostItem(
+            owner_id=owner_id,
+            title=title,
+            raw_description=raw_description,
+            category=category,
+            location=location,
+            lost_at=lost_at,
+            image_paths=self._normalize_image_paths(image_paths),
+        )
+        saved = self._repository.add(item)
+        record_operation(
+            self._logs,
+            action="lost_item.publish",
+            actor_id=owner_id,
+            target_type="lost_item",
+            target_id=saved.id,
+            detail={"title": saved.title},
+        )
+        return saved
 
     def get(self, actor: User, item_id: int) -> LostItem:
-        """读取单条寻物信息。TODO(成员4)：校验可见性（本人或公开信息）。"""
-        raise NotImplementedError("TODO(成员4)：实现寻物信息查询")
+        """读取单条寻物信息（所有启用用户可见）。"""
+        self._permissions.require(actor, Action.VIEW_OWN_RECORDS)
+        item = self._repository.get_by_id(item_id)
+        if item is None:
+            raise NotFoundError(f"寻物记录不存在：{item_id}")
+        return item
 
     def list_own(
         self,
@@ -62,7 +102,9 @@ class LostItemService:
         limit: int = 50,
     ) -> list[LostItem]:
         """列出本人发布的寻物信息。"""
-        raise NotImplementedError("TODO(成员4)：实现我的寻物记录")
+        self._permissions.require(actor, Action.VIEW_OWN_RECORDS)
+        owner_id = ensure_actor_id(actor)
+        return self._repository.list_by_owner(owner_id, status=status, limit=limit)
 
     def list_public(
         self,
@@ -71,12 +113,70 @@ class LostItemService:
         status: LostItemStatus | None = None,
         limit: int = 50,
     ) -> list[LostItem]:
-        """信息广场查询（仅返回可公开字段）。"""
-        raise NotImplementedError("TODO(成员4)：实现公开列表查询")
+        """信息广场查询；默认只展示 ``open`` 状态的记录。"""
+        return self._repository.search(
+            keyword=keyword,
+            status=status if status is not None else LostItemStatus.OPEN,
+            limit=limit,
+        )
 
     def close(self, actor: User, item_id: int) -> LostItem:
-        """关闭本人发布的寻物信息。"""
-        raise NotImplementedError("TODO(成员4)：实现寻物信息关闭")
+        """关闭本人发布的寻物信息。
+
+        - 已关闭/已取消的记录不能重复关闭；
+        - 存在待处理的认领申请时先处理申请，避免申请悬空。
+        """
+        item = self._repository.get_by_id(item_id)
+        if item is None:
+            raise NotFoundError(f"寻物记录不存在：{item_id}")
+        self._permissions.require_owner_or_admin(actor, item.owner_id)
+
+        if item.status in (LostItemStatus.CLOSED, LostItemStatus.CANCELLED):
+            raise ConflictError(f"寻物记录已结束，当前状态：{item.status.value}")
+        if item.status == LostItemStatus.CLAIM_PENDING:
+            raise ClaimStateError("存在待处理的认领申请，请先完成或取消申请")
+
+        previous_status = item.status
+        closed = self._repository.update_status_if(
+            item_id,
+            LostItemStatus.CLOSED,
+            expected=(LostItemStatus.OPEN, LostItemStatus.MATCHED),
+        )
+        if not closed:
+            # 并发场景：读取后状态被认领事务改成 claim_pending / closed。
+            latest = self._repository.get_by_id(item_id)
+            if latest is None:
+                raise NotFoundError(f"寻物记录不存在：{item_id}")
+            if latest.status in (LostItemStatus.CLOSED, LostItemStatus.CANCELLED):
+                raise ConflictError(f"寻物记录已结束，当前状态：{latest.status.value}")
+            if latest.status == LostItemStatus.CLAIM_PENDING:
+                raise ClaimStateError("存在待处理的认领申请，请先完成或取消申请")
+            raise ConflictError(f"寻物记录状态已变化：{latest.status.value}")
+
+        item.status = LostItemStatus.CLOSED
+        item.touch()
+        record_operation(
+            self._logs,
+            action="lost_item.close",
+            actor_id=ensure_actor_id(actor),
+            target_type="lost_item",
+            target_id=item_id,
+            detail={"previous_status": previous_status.value},
+        )
+        return item
+
+    def _normalize_image_paths(self, paths: Sequence[str]) -> tuple[str, ...]:
+        """校验图片相对路径；文件必须位于 ``images_dir`` 内。"""
+        normalized: list[str] = []
+        for raw_path in paths:
+            if not isinstance(raw_path, str) or not raw_path.strip():
+                raise ValidationError("图片路径必须是非空字符串")
+            path = raw_path.strip()
+            # absolute_path 会阻止 ``..`` 与绝对路径越权。
+            self._image_storage.absolute_path(path)
+            # 统一使用 POSIX 风格相对路径入库，避免 Windows / Linux 分隔符差异。
+            normalized.append(Path(path).as_posix())
+        return tuple(normalized)
 
 
 __all__ = ["LostItemService"]

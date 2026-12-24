@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import sqlite3
+from collections.abc import Sequence
 from dataclasses import replace
 
 from app.core.exceptions import ConflictError, StorageError
@@ -97,15 +98,26 @@ class UserRepository:
         return updated
 
     def list_all(
-        self, *, limit: int = 100, offset: int = 0, keyword: str | None = None
+        self,
+        *,
+        limit: int = 100,
+        offset: int = 0,
+        keyword: str | None = None,
+        exclude_usernames: Sequence[str] = (),
     ) -> list[User]:
         term = (keyword or "").strip()
-        rows = self._database.query_all(
-            """SELECT * FROM users
-               WHERE instr(lower(username), lower(?)) OR instr(lower(display_name), lower(?))
-               ORDER BY id LIMIT ? OFFSET ?""",
-            (term, term, limit, offset),
+        sql = (
+            "SELECT * FROM users WHERE "
+            "(instr(lower(username), lower(?)) OR instr(lower(display_name), lower(?)))"
         )
+        parameters: list[object] = [term, term]
+        if exclude_usernames:
+            placeholders = ", ".join("?" for _ in exclude_usernames)
+            sql += f" AND username NOT IN ({placeholders})"
+            parameters.extend(exclude_usernames)
+        sql += " ORDER BY id LIMIT ? OFFSET ?"
+        parameters.extend((limit, offset))
+        rows = self._database.query_all(sql, parameters)
         return [_user(row) for row in rows]
 
 

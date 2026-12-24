@@ -103,7 +103,11 @@ python -m pytest -q --basetemp=data/local_validation/pytest-tmp
 
 桌面工作台支持从顶部的「发布拾得信息」打开发布表单，录入物品名称、描述、拾得照片、日期时间和校区地点后点击「发布记录」。新记录会立即进入「拾得档案」和候选池，也会复制照片并保存到本地 SQLite；应用重新启动后，记录仍可查看和检索。
 
-首次启动时，现有本地验证清单会写入同一拾得档案，便于新发布记录与已有候选一起排序。运行数据默认位于 `data/local_validation/prototype_found_items.db` 与 `data/local_validation/images/`，均由 `.gitignore` 排除在版本控制之外。
+首次启动时，现有本地验证清单会写入统一 `found_items` 表（展示编号保留为 `OBJ001`
+/ `样本 01`，图片复制到 `data/images/`），便于新发布记录与已有候选一起排序。
+旧版本地档案 `data/local_validation/prototype_found_items.db` 会在首次启动时自动迁移。
+运行数据默认位于 `data/database/campus_lost_found.db`、`data/images/` 与
+`data/local_validation/`，均由 `.gitignore` 排除在版本控制之外。
 
 手工验收步骤：
 

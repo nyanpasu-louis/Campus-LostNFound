@@ -11,7 +11,7 @@
 | 成员1 | 本地 AI | `app/ai/model_manager.py`、`image_processor.py`、`feature_extractor.py`、`feature_cache.py`、`app/utils/image_utils.py`、`requirements-ai.txt`、`data/models/`、`data/clipcn/` | 模型加载、图片预处理、图文特征、特征缓存 |
 | 成员2 | 匹配与评估 | `app/ai/candidate_filter.py`、`similarity.py`、`ranking.py`、`matching_explainer.py`、`app/analytics/**`、`app/services/matching_service.py`、`tests/test_matching.py` | 候选筛选、时间/地点融合、排序解释、离线评估 |
 | 成员3 | 界面与权限 | `app/ui/**`、`app/services/auth_service.py`、`permission_service.py`、`tests/test_permissions.py` | UI 页面、登录注册、改密、用户/管理员权限 |
-| 成员4 | 数据与业务 | `app/models/**`、`app/storage/**`、`app/services/lost_item_service.py`、`found_item_service.py`、`claim_service.py`、`admin_service.py`、`tests/test_storage.py` | SQLite、CRUD、发布/认领/状态、备份恢复 |
+| 成员4 | 数据与业务 | `app/models/**`、`app/storage/**`、`app/services/lost_item_service.py`、`found_item_service.py`、`claim_service.py`、`admin_service.py`、`tests/test_storage*.py`、`tests/test_validation_archive.py` | SQLite、CRUD、发布/认领/状态、备份恢复、原型档案迁移 |
 | 成员5 | API 与集成 | `app/integrations/**`、`app/core/**`、`scripts/**`、`app/utils/time_utils.py`、`export_utils.py`、`tests/test_config.py`、`test_paths.py`、`test_integrations.py`、`main.py`、`config.json`、`pyproject.toml`、`requirements*.txt` | LLM、描述整理、输出校验、配置、日志、导出、启动 |
 
 共享但需评审：
