@@ -5,6 +5,12 @@
 
 from __future__ import annotations
 
+from app.storage.backup import (
+    create_backup,
+    default_backup_name,
+    restore_backup,
+    validate_backup,
+)
 from app.storage.database import Database
 from app.storage.db_initializer import (
     SCHEMA_STATEMENTS,
@@ -20,7 +26,11 @@ __all__ = [
     "ImageStorage",
     "SCHEMA_STATEMENTS",
     "SCHEMA_VERSION",
+    "create_backup",
+    "default_backup_name",
     "get_schema_version",
     "initialize_database",
     "list_tables",
+    "restore_backup",
+    "validate_backup",
 ]

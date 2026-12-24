@@ -6,6 +6,7 @@
 
 from __future__ import annotations
 
+import shutil
 from collections.abc import Sequence
 from datetime import datetime
 from pathlib import Path
@@ -102,19 +103,31 @@ class ImageStorage:
         return candidate
 
     def save_image(self, source: str | Path, *, owner_id: int) -> Path:
-        """保存图片并返回相对路径。
+        """校验并保存图片，返回数据库使用的相对路径。
 
-        TODO(成员4)：校验通过后复制文件，保留扩展名，必要时进行去重与权限设置。
-        禁止在未校验的情况下直接写入用户上传内容。
+        流程：存在性/格式/大小校验 → 生成 ``YYYY/MM/u{owner}_...`` 相对路径 →
+        复制文件。调用方负责把返回的相对路径写入业务记录。
         """
-        raise NotImplementedError("TODO(成员4)：实现图片保存与去重")
+        resolved_source = self.validate_source(source)
+        relative_path = self.next_relative_path(owner_id=owner_id, suffix=resolved_source.suffix)
+        target = self.absolute_path(relative_path)
+        try:
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(resolved_source, target)
+        except OSError as exc:
+            raise FileStorageError(f"保存图片失败：{target}") from exc
+        return relative_path
 
     def delete_image(self, relative_path: str | Path) -> None:
-        """删除图片文件。
+        """删除图片文件；文件不存在时视为已删除。
 
-        TODO(成员4)：仅在确认没有业务记录引用后删除，并写入操作日志。
+        注意：调用方必须先确认没有业务记录引用该图片，并在服务层写入操作日志。
         """
-        raise NotImplementedError("TODO(成员4)：实现图片删除")
+        target = self.absolute_path(relative_path)
+        try:
+            target.unlink(missing_ok=True)
+        except OSError as exc:
+            raise FileStorageError(f"删除图片失败：{target}") from exc
 
 
 __all__ = ["ImageStorage"]

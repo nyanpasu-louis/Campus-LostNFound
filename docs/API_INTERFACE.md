@@ -62,6 +62,7 @@ startup_check_error
 | `lost_at` / `found_at` | 可选 UTC 时间 |
 | `image_paths` | 相对路径元组 |
 | `status` | 各自状态枚举 |
+| `display_id` | 仅 `FoundItem`：原型档案展示编号（`OBJ001` / `NEW-XXXX`），可空 |
 
 ### 2.3 `Claim`
 
@@ -164,12 +165,15 @@ require_owner_or_admin(user, owner_id, *, action=None) -> None
 
 ```python
 publish(actor, *, title, raw_description, category=None, location=None,
-        lost_at/found_at=None, image_paths=()) -> LostItem|FoundItem
+        lost_at/found_at=None, image_paths=(), display_id=None) -> LostItem|FoundItem
 get(actor, item_id) -> LostItem|FoundItem
 list_own(actor, *, status=None, limit=50) -> list[...]
 list_public(*, keyword=None, status=None, limit=50) -> list[...]
 close(actor, item_id) -> LostItem|FoundItem
 ```
+
+`display_id` 仅 `FoundItem` 使用，用于兼容原型档案的 `OBJ001` / `NEW-XXXX`
+展示编号；普通发布可省略。
 
 ### 3.4 `MatchingService`
 
@@ -207,11 +211,22 @@ list_received(actor, *, limit=50) -> list[Claim]
 | `complete_handover` | `approved` | `completed` |
 | `cancel` | `pending_review` / `approved` | `cancelled` |
 
+并发语义：
+
+- `ClaimService` 构造时注入 `database: Database`，所有状态变更在
+  `Database.transaction()`（`BEGIN IMMEDIATE`）内完成；
+- 同一招领记录允许多个不同失主同时提交待审核申请，但最多只能有一条
+  `approved`；
+- 通过某条申请时，同一招领记录下其他 `pending_review` 申请自动转为 `rejected`；
+- 并发提交 / 审核由 SQLite 写锁串行化，后到者会看到最新状态并得到
+  `ClaimStateError` / `ConflictError`。
+
 ### 3.6 `AdminService`
 
 ```python
-list_users(actor, *, keyword=None, limit=50) -> list[User]
+list_users(actor, *, keyword=None, limit=50, offset=0) -> list[User]
 set_user_active(actor, user_id, *, active: bool) -> User
+set_user_role(actor, user_id, *, role: UserRole) -> User
 list_operation_logs(actor, *, limit=100) -> list[OperationLog]
 backup_database(actor, destination: Path) -> Path
 restore_database(actor, source: Path) -> None
@@ -223,10 +238,22 @@ export_records(actor, *, destination: Path, redact_personal_data=True) -> dict
 ## 4. 仓储接口
 
 ```python
-UserRepository.add/get_by_id/get_by_username/update/list_all
-LostItemRepository.add/get_by_id/list_by_owner/list_candidates/update_status
-FoundItemRepository.add/get_by_id/list_by_finder/list_open_candidates/update_status
-ClaimRepository.add/get_by_id/list_for_claimant/list_for_finder/list_by_status/update
+UserRepository.add(user, *, first_admin=False)/get_by_id/get_by_username/
+               update(user, *, admin=None)/has_admin/
+               list_all(*, limit=100, offset=0, keyword=None, exclude_usernames=())
+LostItemRepository.add/get_by_id/list_by_owner(owner_id, *, status=None, limit=50)/
+                  list_candidates(*, category=None, since=None, limit=200)/
+                  search(*, keyword=None, status=None, limit=50)/
+                  update_status/update_status_if(item_id, status, *, expected)
+FoundItemRepository.add/get_by_id/list_by_finder(finder_id, *, status=None, limit=50)/
+                   list_open_candidates(*, category=None, since=None, limit=200)/
+                   search(*, keyword=None, status=None, limit=50)/
+                   count/list_all/get_by_display_id/
+                   update_status/close_if_available
+ClaimRepository.add/get_by_id/list_for_claimant/list_for_finder/list_by_status/
+                find_active(*, lost_item_id, found_item_id, claimant_id)/
+                list_active_for_found(found_item_id, *, exclude_claim_id=None)/
+                list_active_for_lost(lost_item_id, *, exclude_claim_id=None)/update
 MatchingResultRepository.save_result/list_for_lost_item/delete_for_lost_item
 LogRepository.append/list_recent
 ```
@@ -234,7 +261,41 @@ LogRepository.append/list_recent
 约定：
 - 所有方法只做数据映射；
 - 唯一约束冲突转换为 `ConflictError`；
-- 查询不存在返回 `None` 或空列表，不抛异常。
+- 查询不存在返回 `None` 或空列表，不抛异常；
+- 仓储不判断权限，也不决定状态流转。
+
+数据库备份/恢复的底层接口位于 `app/storage/backup.py`：
+
+```python
+create_backup(database, destination) -> Path
+validate_backup(path, *, readonly=True) -> str          # 返回 schema 版本
+restore_backup(database, source, *, auto_backup_dir=None) -> Path | None
+```
+
+服务层通过 `AdminService.backup_database` / `restore_database` 调用，不直接使用
+`sqlite3`。
+
+### 4.1 操作日志
+
+`LostItemService`、`FoundItemService`、`ClaimService`、`AdminService` 的写操作
+成功后会追加一条 `operation_logs` 记录（动作名如 `claim.submit`、`claim.review`、
+`admin.backup_database`）。`LogRepository` 为 `operation_logs` 的持久化入口。
+
+### 4.2 原型档案接入
+
+`app/storage/validation_archive.py` 提供：
+
+```python
+ensure_archive_user(users) -> User
+ensure_validation_user(users) -> User
+seed_found_items_from_manifest(items, *, found_repository, image_storage, archive_user_id) -> int
+migrate_local_validation_store(local_database_path, local_images_dir, *,
+                               found_repository, image_storage, users, archive_user_id) -> int
+```
+
+工作台启动时若统一 `found_items` 为空，会优先迁移旧
+`local_validation_found_records`，否则从清单导入；导入保留 `display_id`、把图片
+复制到统一 `data/images/`，数据库只保存相对路径。
 
 ---
 

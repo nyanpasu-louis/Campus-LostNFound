@@ -147,7 +147,7 @@ def test_demo_permissions_and_publishing(desktop_factory, monkeypatch, project_r
     runtime = window.runtime
     with pytest.raises(ValidationError):
         runtime.publish_found_item(**{**record, "title": "长" * 101})
-    assert len(runtime.store.list_records()) == 3
+    assert len(runtime.store.list_records()) == len(runtime.manifest["items"])
     item = runtime.publish_found_item(**record)
     assert item.finder_id == window.user.id
     window.description.setPlainText("仅本次查询")

@@ -59,8 +59,8 @@ from app.ui.pages.accounts import AccountDialog, role_name
 from app.ui.pages.user_admin import UserAdminDialog
 from app.ui.theme import LG, MD, SM, XL, FluentTheme
 from app.ui.validation_matching import (
-    DEMO_MANIFEST,
     DEFAULT_MANIFEST,
+    DEMO_MANIFEST,
     DEMO_PLACE_ID,
     DEMO_QUERY_TIME,
     ValidationMatchingRuntime,

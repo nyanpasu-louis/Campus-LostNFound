@@ -13,7 +13,7 @@ import sqlite3
 from app.core.exceptions import StorageError
 from app.storage.database import Database
 
-SCHEMA_VERSION = "1"
+SCHEMA_VERSION = "2"
 
 SCHEMA_STATEMENTS: tuple[str, ...] = (
     """
@@ -55,6 +55,7 @@ SCHEMA_STATEMENTS: tuple[str, ...] = (
     """
     CREATE TABLE IF NOT EXISTS found_items (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
+        display_id TEXT,
         finder_id INTEGER NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
         title TEXT NOT NULL,
         raw_description TEXT NOT NULL,
@@ -172,6 +173,16 @@ def initialize_database(database: Database) -> None:
         with database.transaction() as connection:
             for statement in SCHEMA_STATEMENTS:
                 connection.execute(statement)
+            # schema 1 -> 2：为原型档案保留展示编号（如 OBJ001 / NEW-XXXX）。
+            columns = {
+                row["name"] for row in connection.execute("PRAGMA table_info(found_items)")
+            }
+            if "display_id" not in columns:
+                connection.execute("ALTER TABLE found_items ADD COLUMN display_id TEXT")
+            connection.execute(
+                "CREATE UNIQUE INDEX IF NOT EXISTS idx_found_items_display_id "
+                "ON found_items(display_id) WHERE display_id IS NOT NULL"
+            )
             connection.execute(
                 "INSERT INTO schema_meta(key, value) VALUES ('schema_version', ?) "
                 "ON CONFLICT(key) DO UPDATE SET value = excluded.value",

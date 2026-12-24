@@ -37,6 +37,7 @@ class FoundItem:
     found_at: datetime | None = None
     image_paths: tuple[str, ...] = ()
     status: FoundItemStatus = FoundItemStatus.AVAILABLE
+    display_id: str | None = None
     id: int | None = None
     created_at: datetime = field(default_factory=utc_now)
     updated_at: datetime = field(default_factory=utc_now)
@@ -48,6 +49,11 @@ class FoundItem:
         self.raw_description = validate_description(self.raw_description, field="描述")
         self.category = validate_optional_text(self.category, field="物品类别")
         self.location = validate_optional_text(self.location, field="地点")
+        self.display_id = validate_optional_text(
+            self.display_id,
+            field="展示编号",
+            max_length=64,
+        )
         if isinstance(self.status, str) and not isinstance(self.status, FoundItemStatus):
             self.status = FoundItemStatus(self.status)
         if self.found_at is not None:

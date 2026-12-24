@@ -2,7 +2,7 @@
 
 数据库：SQLite。表结构定义位于 `app/storage/db_initializer.py`，本文档与代码必须保持同步。
 
-- 当前 schema 版本：`1`（`schema_meta.schema_version`）
+- 当前 schema 版本：`2`（`schema_meta.schema_version`）
 - 时间字段：统一保存为带时区的 UTC ISO 8601 字符串
 - 布尔字段：`INTEGER`（0/1）
 - 图片与结构化字段：JSON 文本（图片只保存相对路径数组）
@@ -59,7 +59,8 @@ users 1 ──< operation_logs    (actor_id)
 | 字段 | 类型 | 约束 | 说明 |
 | --- | --- | --- | --- |
 | `id` | INTEGER | PK | 主键 |
-| `finder_id` | INTEGER | FK → users(id), RESTRICT | 拾得者 |
+| `display_id` | TEXT | UNIQUE（非空时） | 原型档案展示编号（`OBJ001` / `NEW-XXXX`） |
+| `finder_id` | INTEGER | FK → users(id), RESTRICT | 拾得者；历史档案归到不可登录的 `archive_owner` |
 | `title` | TEXT | NOT NULL | 标题 |
 | `raw_description` | TEXT | NOT NULL | 原始描述 |
 | `structured_description_json` | TEXT | 可空 | 待确认结构化字段 |
@@ -162,10 +163,15 @@ idx_operation_logs_created
 
 ## 4. 事务、并发与文件锁
 
-- `Database` 每次操作创建独立连接，避免跨线程复用；
+- `Database` 默认每次操作创建独立连接，避免跨线程复用；
 - 启用 `PRAGMA foreign_keys = ON`；
 - 启用 `PRAGMA journal_mode = WAL` 与 `busy_timeout`，缓解 macOS / Windows 文件锁差异；
 - 多步写操作使用 `Database.transaction()`（`BEGIN IMMEDIATE`），异常回滚；
+- 进入事务后，同一上下文内的仓储操作通过 `ContextVar` 复用事务连接；嵌套事务使用
+  `SAVEPOINT`，内层失败只回滚内层；
+- 认领状态流转全部在事务内完成：并发提交 / 审核由写锁串行化，通过一条申请后
+  其他待审核申请自动拒绝；关闭寻物/招领使用带状态条件的单条 `UPDATE`，避免留下
+  孤儿申请；
 - 备份必须使用 SQLite 在线备份 API 或 `VACUUM INTO`，禁止在写入过程中直接复制 `.db` 文件；
 - Windows 下杀毒软件或同步盘可能短暂锁定文件，捕获 `sqlite3.OperationalError` 并提示重试。
 
@@ -195,17 +201,38 @@ data/
 
 ## 6. 备份与恢复
 
-计划接口（`AdminService`）：
+实现位置：
+
+- 存储层：`app/storage/backup.py`（`create_backup` / `validate_backup` / `restore_backup`）；
+- 业务层：`AdminService.backup_database` / `restore_database`（权限与日志）。
+
+接口：
 
 - `backup_database(actor, destination)`：管理员权限校验 → 在线备份 → 记录日志；
 - `restore_database(actor, source)`：先备份当前库 → 校验备份文件 → 替换 → 记录日志；
 - 恢复操作必须二次确认（UI 层提示，权限仍由服务层校验）。
 
-未实现前禁止手工覆盖生产数据库文件。
+实现约束：
+
+- 使用 SQLite Online Backup API，禁止直接复制 `.db` 文件；
+- 备份先写临时文件，`PRAGMA integrity_check` 通过后再原子替换；
+- 恢复前自动备份当前数据库，恢复后再次校验；
+- 只接受 schema 版本与当前代码一致的备份；
+- 备份文件默认放在数据库目录下的 `backups/`。
 
 ---
 
-## 7. Schema 变更流程
+## 7. Schema 变更记录
+
+### 1 → 2
+
+- `found_items` 增加 `display_id TEXT` 与唯一索引（`WHERE display_id IS NOT NULL`）；
+- `initialize_database` 幂等执行 `ALTER TABLE`，旧数据库无需删除重建；
+- 原型旧档案（`local_validation_found_records`）在首次启动时迁移到 `found_items`，
+  保留 `display_id`，图片复制到统一 `data/images/`，无发布者的记录归到
+  `archive_owner` 账号。
+
+## 8. Schema 变更流程
 
 1. 修改 `app/storage/db_initializer.py` 中的 DDL；
 2. 提升 `SCHEMA_VERSION`；
