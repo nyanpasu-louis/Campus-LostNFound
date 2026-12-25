@@ -35,6 +35,7 @@ REQUIRED_TABLES: frozenset[str] = frozenset(
         "lost_items",
         "found_items",
         "claims",
+        "notifications",
         "operation_logs",
     }
 )

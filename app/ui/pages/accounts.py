@@ -22,7 +22,7 @@ from app.core.exceptions import AppError, ValidationError
 from app.core.logger import get_logger
 from app.core.validators import validate_display_name, validate_password, validate_username
 from app.models.user import User
-from app.services.accounts import DEMO_ADMIN, DEMO_PASSWORD, DEMO_USER, Accounts
+from app.services.accounts import DEMO_ADMIN, DEMO_FINDER, DEMO_PASSWORD, DEMO_USER, Accounts
 from app.ui.common.artwork import BrandMark
 from app.ui.common.backdrop import FluentDialog
 from app.ui.common.icons import icon
@@ -161,7 +161,7 @@ class AccountDialog(TaskDialog):
         self.demo = demo
         self.user = user
         self.load_workspace = load_workspace
-        self.setWindowTitle("校园寻物通 · 账号权限演示" if demo else "校园寻物通 · 账号")
+        self.setWindowTitle("校园寻物通 · 账号")
         root = QHBoxLayout(self)
         root.setContentsMargins(MD, MD, MD, MD)
         root.setSpacing(MD)
@@ -237,8 +237,14 @@ class AccountDialog(TaskDialog):
         box.addWidget(label("Campus Lost & Found", "imprint"), 0, center)
         box.addSpacing(XXL)
         if self.demo:
+            box.addWidget(label("演示模式", "badge"), 0, center)
+            box.addSpacing(SM)
             box.addWidget(label("选择角色填入登录信息", "secondary"), 0, center)
-            for name, username in (("普通用户", DEMO_USER), ("管理员", DEMO_ADMIN)):
+            for name, username in (
+                ("普通用户", DEMO_USER),
+                ("拾得者", DEMO_FINDER),
+                ("管理员", DEMO_ADMIN),
+            ):
                 symbol = "shield" if username == DEMO_ADMIN else "user"
                 button = QPushButton(icon(symbol), f"  {name}   ·   {username}")
                 button.setIconSize(QSize(18, 18))
@@ -247,7 +253,6 @@ class AccountDialog(TaskDialog):
                 button.clicked.connect(partial(self._fill, username))
                 box.addWidget(button)
             box.addWidget(label(f"初始密码    {DEMO_PASSWORD}", "secondary"), 0, center)
-            footer = "演示数据独立保存，关闭应用后清空。"
         else:
             for symbol, title, detail in (
                 ("search", "失物查询", "用描述或照片查找拾得记录"),
@@ -265,7 +270,8 @@ class AccountDialog(TaskDialog):
                 box.addSpacing(SM)
             footer = "账号和拾得档案保存在本机。"
         box.addStretch()
-        box.addWidget(label(footer, "secondary"), 0, center)
+        if not self.demo:
+            box.addWidget(label(footer, "secondary"), 0, center)
         return aside
 
     def _fill(self, username: str) -> None:

@@ -11,12 +11,26 @@ from app.core.exceptions import (
     ValidationError,
 )
 from app.models.user import UserRole
-from app.services.accounts import Accounts
+from app.services.accounts import DEMO_PASSWORD, Accounts
 from app.services.auth_service import AuthService, SessionPolicy
 from app.storage.repositories.user_repository import UserRepository
 
 CREDENTIALS = {"username": "user_01", "password": " test 2026 "}
 ADMIN = {"username": "desk_admin", "password": "administrator01"}
+
+
+def test_demo_seeds_claimant_finder_and_admin_accounts(tmp_path):
+    accounts = Accounts.open(tmp_path / "demo.db")
+    accounts.seed_demo()
+
+    logged_in = {
+        username: accounts.auth.login(username=username, password=DEMO_PASSWORD)
+        for username in ("student", "finder", "admin")
+    }
+
+    assert logged_in["student"].is_admin() is False
+    assert logged_in["finder"].is_admin() is False
+    assert logged_in["admin"].is_admin() is True
 
 
 def test_register_login_password_and_restart(database):

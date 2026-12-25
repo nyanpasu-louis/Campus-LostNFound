@@ -21,6 +21,7 @@ EXPECTED_TABLES = {
     "lost_items",
     "found_items",
     "claims",
+    "notifications",
     "matching_runs",
     "matching_candidates",
     "ai_tasks",
@@ -123,6 +124,89 @@ def test_schema_1_database_adds_display_id_without_rebuild(tmp_path: Path) -> No
         str(row["name"]) for row in database.query_all("PRAGMA table_info(found_items)")
     }
     assert "display_id" in columns
+    assert get_schema_version(database) == SCHEMA_VERSION
+
+
+def test_schema_2_database_adds_claim_appeals_and_matching_warnings(tmp_path: Path) -> None:
+    database = Database(tmp_path / "schema2.db")
+    with database.transaction() as connection:
+        connection.execute("CREATE TABLE schema_meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)")
+        connection.execute(
+            """
+            CREATE TABLE users (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                username TEXT NOT NULL UNIQUE,
+                password_hash TEXT NOT NULL,
+                display_name TEXT NOT NULL,
+                role TEXT NOT NULL,
+                is_active INTEGER NOT NULL DEFAULT 1,
+                created_at TEXT NOT NULL,
+                updated_at TEXT NOT NULL
+            )
+            """
+        )
+        connection.execute(
+            """
+            CREATE TABLE claims (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                lost_item_id INTEGER NOT NULL,
+                found_item_id INTEGER NOT NULL,
+                claimant_id INTEGER NOT NULL,
+                status TEXT NOT NULL,
+                message TEXT NOT NULL DEFAULT '',
+                review_note TEXT,
+                reviewed_by INTEGER,
+                reviewed_at TEXT,
+                completed_at TEXT,
+                created_at TEXT NOT NULL,
+                updated_at TEXT NOT NULL
+            )
+            """
+        )
+        connection.execute(
+            """
+            CREATE TABLE matching_runs (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                lost_item_id INTEGER NOT NULL,
+                model_name TEXT NOT NULL,
+                model_available INTEGER NOT NULL,
+                degraded INTEGER NOT NULL,
+                created_at TEXT NOT NULL
+            )
+            """
+        )
+        connection.execute(
+            """
+            INSERT INTO claims (
+                lost_item_id, found_item_id, claimant_id, status, message,
+                created_at, updated_at
+            ) VALUES (1, 2, 3, 'pending_review', '核验说明', '2026-12-20T00:00:00+00:00',
+                      '2026-12-20T00:00:00+00:00')
+            """
+        )
+        connection.execute(
+            """
+            INSERT INTO matching_runs (
+                lost_item_id, model_name, model_available, degraded, created_at
+            ) VALUES (1, 'Chinese-CLIP RN50', 1, 0, '2026-12-20T00:00:00+00:00')
+            """
+        )
+        connection.execute("INSERT INTO schema_meta VALUES ('schema_version', '2')")
+
+    initialize_database(database)
+
+    claim_columns = {
+        str(row["name"]) for row in database.query_all("PRAGMA table_info(claims)")
+    }
+    matching_columns = {
+        str(row["name"]) for row in database.query_all("PRAGMA table_info(matching_runs)")
+    }
+    assert {"appeal_status", "appeal_message", "appeal_reviewed_at"} <= claim_columns
+    assert "warnings_json" in matching_columns
+    claim = database.query_one("SELECT status, message, appeal_status FROM claims WHERE id = 1")
+    run = database.query_one("SELECT model_name, warnings_json FROM matching_runs WHERE id = 1")
+    assert tuple(claim) == ("pending_review", "核验说明", "none")
+    assert tuple(run) == ("Chinese-CLIP RN50", "[]")
     assert get_schema_version(database) == SCHEMA_VERSION
 
 

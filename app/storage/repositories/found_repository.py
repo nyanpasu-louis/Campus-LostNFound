@@ -7,6 +7,7 @@
 from __future__ import annotations
 
 import sqlite3
+from collections.abc import Sequence
 from datetime import datetime
 from typing import TYPE_CHECKING
 
@@ -201,6 +202,29 @@ class FoundItemRepository:
         )
         if affected == 0:
             raise NotFoundError(f"招领记录不存在：{item_id}")
+
+    def reassign_finder(
+        self,
+        display_ids: Sequence[str],
+        *,
+        expected_finder_id: int,
+        new_finder_id: int,
+    ) -> int:
+        """仅为指定的导入记录更新拾得者，不触碰用户自行发布的记录。"""
+        identifiers = tuple(dict.fromkeys(value.strip() for value in display_ids if value.strip()))
+        if not identifiers or expected_finder_id == new_finder_id:
+            return 0
+        placeholders = ", ".join("?" for _ in identifiers)
+        return self._database.execute(
+            f"UPDATE found_items SET finder_id = ?, updated_at = ? "
+            f"WHERE finder_id = ? AND display_id IN ({placeholders})",
+            (
+                new_finder_id,
+                datetime_to_text(utc_now()),
+                expected_finder_id,
+                *identifiers,
+            ),
+        )
 
     def close_if_available(self, item_id: int) -> bool:
         """仅当记录为 ``available`` 且没有活跃认领申请时关闭。

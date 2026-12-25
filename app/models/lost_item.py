@@ -50,7 +50,11 @@ class LostItem:
         if self.owner_id <= 0:
             raise ValidationError("寻物记录必须关联有效用户")
         self.title = validate_description(self.title, field="标题", max_length=100)
-        self.raw_description = validate_description(self.raw_description, field="描述")
+        self.raw_description = validate_description(
+            self.raw_description,
+            field="描述",
+            allow_empty=bool(self.image_paths),
+        )
         self.category = validate_optional_text(self.category, field="物品类别")
         self.location = validate_optional_text(self.location, field="地点")
         if isinstance(self.status, str) and not isinstance(self.status, LostItemStatus):

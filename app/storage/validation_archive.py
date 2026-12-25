@@ -26,6 +26,8 @@ ARCHIVE_USERNAME = "archive_owner"
 ARCHIVE_DISPLAY_NAME = "历史拾得档案"
 VALIDATION_USERNAME = "validation_owner"
 VALIDATION_DISPLAY_NAME = "模拟失主"
+DEMO_FINDER_USERNAME = "finder"
+DEMO_FINDER_DISPLAY_NAME = "演示拾得者"
 
 
 def _ensure_locked_user(
@@ -69,12 +71,22 @@ def ensure_validation_user(users: UserRepository) -> User:
     )
 
 
+def ensure_demo_finder_user(users: UserRepository) -> User:
+    """返回演示数据的拾得者账号；正式演示账号由 Accounts.seed_demo 创建。"""
+    return _ensure_locked_user(
+        users,
+        username=DEMO_FINDER_USERNAME,
+        display_name=DEMO_FINDER_DISPLAY_NAME,
+        active=True,
+    )
+
+
 def seed_found_items_from_manifest(
     items: list[dict[str, Any]],
     *,
     found_repository: FoundItemRepository,
     image_storage: ImageStorage,
-    archive_user_id: int,
+    finder_user_id: int,
 ) -> int:
     """把清单中的拾得记录复制到统一图片目录并写入 ``found_items``。
 
@@ -86,14 +98,14 @@ def seed_found_items_from_manifest(
         if display_id is not None and found_repository.get_by_display_id(display_id) is not None:
             continue
         source = Path(str(item["found_image_path"])).expanduser()
-        relative_image = image_storage.save_image(source, owner_id=archive_user_id)
+        relative_image = image_storage.save_image(source, owner_id=finder_user_id)
         found_at_raw = item.get("found_at")
         found_at = (
             datetime.fromisoformat(str(found_at_raw)) if found_at_raw else None
         )
         found_repository.add(
             FoundItem(
-                finder_id=archive_user_id,
+                finder_id=finder_user_id,
                 title=str(item["source_note"]),
                 raw_description=str(item["found_text"]),
                 location=str(item.get("found_location") or "") or None,
@@ -159,9 +171,12 @@ def migrate_local_validation_store(
 __all__ = [
     "ARCHIVE_DISPLAY_NAME",
     "ARCHIVE_USERNAME",
+    "DEMO_FINDER_DISPLAY_NAME",
+    "DEMO_FINDER_USERNAME",
     "VALIDATION_DISPLAY_NAME",
     "VALIDATION_USERNAME",
     "ensure_archive_user",
+    "ensure_demo_finder_user",
     "ensure_validation_user",
     "migrate_local_validation_store",
     "seed_found_items_from_manifest",

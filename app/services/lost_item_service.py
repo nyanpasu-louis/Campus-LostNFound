@@ -106,6 +106,11 @@ class LostItemService:
         owner_id = ensure_actor_id(actor)
         return self._repository.list_by_owner(owner_id, status=status, limit=limit)
 
+    def list_all(self, actor: User, *, limit: int = 100) -> list[LostItem]:
+        """管理员查看全体用户的失主查询记录。"""
+        self._permissions.require_admin(actor)
+        return self._repository.list_all(limit=limit)
+
     def list_public(
         self,
         *,

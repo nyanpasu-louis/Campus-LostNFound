@@ -51,6 +51,7 @@
 | `repositories/lost_repository.py` | 寻物记录读写与候选查询 | `LostItemRepository` |
 | `repositories/found_repository.py` | 招领记录读写与候选查询 | `FoundItemRepository` |
 | `repositories/claim_repository.py` | 认领申请读写 | `ClaimRepository` |
+| `repositories/notification_repository.py` | 站内通知读写、未读数和已读状态 | `NotificationRepository` |
 | `repositories/matching_repository.py` | 匹配运行与候选结果持久化 | `MatchingResultRepository` |
 | `repositories/log_repository.py` | 操作日志读写 | `LogRepository` |
 | `file_storage.py` | 图片路径生成、格式/大小校验、防目录穿越 | `ImageStorage` |

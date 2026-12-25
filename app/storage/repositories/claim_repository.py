@@ -10,7 +10,7 @@ import sqlite3
 from typing import TYPE_CHECKING
 
 from app.core.exceptions import NotFoundError, ValidationError
-from app.models.claim import Claim, ClaimStatus
+from app.models.claim import AppealStatus, Claim, ClaimStatus
 from app.storage.repositories._mapping import (
     datetime_to_text,
     required_datetime,
@@ -22,18 +22,22 @@ if TYPE_CHECKING:  # pragma: no cover - 仅用于类型检查
 
 _COLUMNS = (
     "id, lost_item_id, found_item_id, claimant_id, status, message, review_note, "
-    "reviewed_by, reviewed_at, completed_at, created_at, updated_at"
+    "reviewed_by, reviewed_at, completed_at, appeal_status, appeal_message, appeal_note, "
+    "appeal_reviewed_by, appealed_at, appeal_reviewed_at, created_at, updated_at"
 )
 _INSERT_SQL = """
     INSERT INTO claims (
         lost_item_id, found_item_id, claimant_id, status, message, review_note,
-        reviewed_by, reviewed_at, completed_at, created_at, updated_at
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        reviewed_by, reviewed_at, completed_at, appeal_status, appeal_message, appeal_note,
+        appeal_reviewed_by, appealed_at, appeal_reviewed_at, created_at, updated_at
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 """
 _UPDATE_SQL = """
     UPDATE claims
     SET status = ?, message = ?, review_note = ?, reviewed_by = ?,
-        reviewed_at = ?, completed_at = ?, updated_at = ?
+        reviewed_at = ?, completed_at = ?, appeal_status = ?, appeal_message = ?,
+        appeal_note = ?, appeal_reviewed_by = ?, appealed_at = ?, appeal_reviewed_at = ?,
+        updated_at = ?
     WHERE id = ?
 """
 _ACTIVE_STATUSES = (ClaimStatus.PENDING_REVIEW.value, ClaimStatus.APPROVED.value)
@@ -52,6 +56,16 @@ def _row_to_claim(row: sqlite3.Row) -> Claim:
         reviewed_by=int(row["reviewed_by"]) if row["reviewed_by"] is not None else None,
         reviewed_at=text_to_datetime(row["reviewed_at"]),
         completed_at=text_to_datetime(row["completed_at"]),
+        appeal_status=row["appeal_status"] or AppealStatus.NONE.value,
+        appeal_message=row["appeal_message"],
+        appeal_note=row["appeal_note"],
+        appeal_reviewed_by=(
+            int(row["appeal_reviewed_by"])
+            if row["appeal_reviewed_by"] is not None
+            else None
+        ),
+        appealed_at=text_to_datetime(row["appealed_at"]),
+        appeal_reviewed_at=text_to_datetime(row["appeal_reviewed_at"]),
         created_at=required_datetime(row["created_at"], field="claims.created_at"),
         updated_at=required_datetime(row["updated_at"], field="claims.updated_at"),
     )
@@ -79,6 +93,12 @@ class ClaimRepository:
                 claim.reviewed_by,
                 datetime_to_text(claim.reviewed_at),
                 datetime_to_text(claim.completed_at),
+                claim.appeal_status.value,
+                claim.appeal_message,
+                claim.appeal_note,
+                claim.appeal_reviewed_by,
+                datetime_to_text(claim.appealed_at),
+                datetime_to_text(claim.appeal_reviewed_at),
                 datetime_to_text(claim.created_at),
                 datetime_to_text(claim.updated_at),
             ),
@@ -106,9 +126,8 @@ class ClaimRepository:
     def list_for_finder(self, finder_id: int, *, limit: int = 50) -> list[Claim]:
         """列出某个拾得者收到的认领申请。"""
         rows = self._database.query_all(
-            "SELECT c.id, c.lost_item_id, c.found_item_id, c.claimant_id, c.status, "
-            "c.message, c.review_note, c.reviewed_by, c.reviewed_at, c.completed_at, "
-            "c.created_at, c.updated_at FROM claims AS c "
+            f"SELECT {', '.join('c.' + column.strip() for column in _COLUMNS.split(','))} "
+            "FROM claims AS c "
             "JOIN found_items AS f ON f.id = c.found_item_id "
             "WHERE f.finder_id = ? ORDER BY c.created_at DESC, c.id DESC LIMIT ?",
             (finder_id, max(1, min(int(limit), 500))),
@@ -124,6 +143,23 @@ class ClaimRepository:
         )
         return [_row_to_claim(row) for row in rows]
 
+    def list_all(self, *, limit: int = 100) -> list[Claim]:
+        """列出最近的全部认领申请（管理员视图使用）。"""
+        rows = self._database.query_all(
+            f"SELECT {_COLUMNS} FROM claims ORDER BY created_at DESC, id DESC LIMIT ?",
+            (max(1, min(int(limit), 500)),),
+        )
+        return [_row_to_claim(row) for row in rows]
+
+    def list_pending_appeals(self, *, limit: int = 100) -> list[Claim]:
+        """列出等待管理员复核的申诉。"""
+        rows = self._database.query_all(
+            f"SELECT {_COLUMNS} FROM claims WHERE appeal_status = ? "
+            "ORDER BY appealed_at ASC, id ASC LIMIT ?",
+            (AppealStatus.PENDING.value, max(1, min(int(limit), 500))),
+        )
+        return [_row_to_claim(row) for row in rows]
+
     def find_active(
         self,
         *,
@@ -135,12 +171,13 @@ class ClaimRepository:
         row = self._database.query_one(
             f"SELECT {_COLUMNS} FROM claims "
             "WHERE lost_item_id = ? AND found_item_id = ? AND claimant_id = ? "
-            "AND status IN (?, ?) ORDER BY id DESC LIMIT 1",
+            "AND (status IN (?, ?) OR appeal_status = ?) ORDER BY id DESC LIMIT 1",
             (
                 lost_item_id,
                 found_item_id,
                 claimant_id,
                 *_ACTIVE_STATUSES,
+                AppealStatus.PENDING.value,
             ),
         )
         return None if row is None else _row_to_claim(row)
@@ -172,9 +209,9 @@ class ClaimRepository:
         # column 只允许本模块传入的固定列名，不接收外部用户输入。
         sql = (
             f"SELECT {_COLUMNS} FROM claims "
-            f"WHERE {column} = ? AND status IN (?, ?)"
+            f"WHERE {column} = ? AND (status IN (?, ?) OR appeal_status = ?)"
         )
-        parameters: list[object] = [value, *_ACTIVE_STATUSES]
+        parameters: list[object] = [value, *_ACTIVE_STATUSES, AppealStatus.PENDING.value]
         if exclude_claim_id is not None:
             sql += " AND id <> ?"
             parameters.append(exclude_claim_id)
@@ -195,6 +232,12 @@ class ClaimRepository:
                 claim.reviewed_by,
                 datetime_to_text(claim.reviewed_at),
                 datetime_to_text(claim.completed_at),
+                claim.appeal_status.value,
+                claim.appeal_message,
+                claim.appeal_note,
+                claim.appeal_reviewed_by,
+                datetime_to_text(claim.appealed_at),
+                datetime_to_text(claim.appeal_reviewed_at),
                 datetime_to_text(claim.updated_at),
                 claim.id,
             ),

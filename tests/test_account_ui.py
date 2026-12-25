@@ -116,16 +116,22 @@ def test_desktop_setup_register_and_password(desktop_factory, monkeypatch):
     ).is_admin()
 
 
-def test_demo_permissions_and_publishing(desktop_factory, monkeypatch, project_root):
+def test_demo_permissions_and_publishing(desktop_factory, monkeypatch, project_root, tmp_path):
     from app.ui.common.widgets import ActionDialog
     from app.ui.pages.user_admin import UserAdminDialog
     from app.utils.time_utils import utc_now
     from PySide6.QtCore import Qt, QTimer
     from PySide6.QtTest import QTest
-    from PySide6.QtWidgets import QPushButton
+    from PySide6.QtWidgets import QFileDialog, QMessageBox, QPushButton
 
     desktop = desktop_factory(True)
     login = desktop.login
+    finder_button = next(
+        button for button in login.findChildren(QPushButton) if "finder" in button.text()
+    )
+    finder_button.click()
+    assert login.fields["username"].text() == "finder"
+    assert login.fields["password"].text() == DEMO_PASSWORD
 
     def sign_in(name):
         next(b for b in login.findChildren(QPushButton) if name in b.text()).click()
@@ -136,6 +142,7 @@ def test_demo_permissions_and_publishing(desktop_factory, monkeypatch, project_r
     sign_in("student")
     window = desktop.window
     assert window.admin_button is None
+    assert window.backup_button is None
     assert window.runtime.actor.id == window.user.id
     record = dict(
         title="雨伞",
@@ -157,7 +164,23 @@ def test_demo_permissions_and_publishing(desktop_factory, monkeypatch, project_r
     sign_in("admin")
     window = desktop.window
     assert window.admin_button.isVisible() and not window.description.toPlainText()
+    assert window.backup_button.isVisible()
     assert window.runtime.found_items[-1].finder_id == item.finder_id
+    backup_path = tmp_path / "admin-backup.db"
+    backup_messages = []
+    monkeypatch.setattr(
+        QFileDialog,
+        "getSaveFileName",
+        lambda *args, **kwargs: (str(backup_path), "SQLite 数据库 (*.db)"),
+    )
+    monkeypatch.setattr(
+        QMessageBox,
+        "information",
+        lambda *args: backup_messages.append(args),
+    )
+    window.backup_button.click()
+    assert backup_path.is_file()
+    assert backup_messages and backup_messages[0][1] == "数据库已备份"
     run_dialog = ActionDialog.exec
 
     def confirm(dialog):
@@ -169,7 +192,7 @@ def test_demo_permissions_and_publishing(desktop_factory, monkeypatch, project_r
     def manage(dialog):
         dialog.show()
         wait_for_task(dialog)
-        assert dialog.table.rowCount() == 2
+        assert dialog.table.rowCount() == 3
         dialog.table.selectRow(0)
         assert not dialog.toggle.isEnabled()
         dialog.search.setText("student")
@@ -199,6 +222,163 @@ def test_demo_permissions_and_publishing(desktop_factory, monkeypatch, project_r
     desktop.window.logout_action.trigger()
     sign_in("student")
     assert desktop.window.admin_button.isVisible()
+
+
+def test_claim_submission_feedback_and_admin_global_views(desktop_factory, monkeypatch):
+    from app.models.matching import MatchCandidate, MatchQuery, MatchResult, ScoreBreakdown
+    from app.ui.pages.claim_center import ClaimCenterDialog, QueryHistoryDialog
+    from PySide6.QtCore import Qt
+    from PySide6.QtTest import QTest
+    from PySide6.QtWidgets import QDialog, QInputDialog, QMessageBox, QPushButton
+
+    desktop = desktop_factory(True)
+    login = desktop.login
+
+    def sign_in(name):
+        next(button for button in login.findChildren(QPushButton) if name in button.text()).click()
+        assert login.fields["password"].text() == DEMO_PASSWORD
+        QTest.keyClick(login.fields["password"], Qt.Key.Key_Return)
+        wait_for_task(login)
+
+    sign_in("student")
+    window = desktop.window
+    student = window.user
+    finder = window.accounts.auth.authenticate(username="finder", password=DEMO_PASSWORD)
+    found = window.runtime.found_items[0]
+    lost = window.runtime.lost_items.publish(
+        student,
+        title="丢失黑色鼠标",
+        raw_description="黑色无线鼠标，底部贴了白色标签",
+        location="图书馆一层",
+    )
+    window.runtime.lost_items.publish(
+        finder,
+        title="丢失蓝色水杯",
+        raw_description="蓝色塑料水杯",
+        location="教学楼",
+    )
+
+    window._show_result(
+        MatchResult(
+            query=MatchQuery(lost_item_id=lost.id, raw_text=lost.raw_description),
+            candidates=(
+                MatchCandidate(
+                    found_item_id=int(found.id),
+                    final_score=0.9,
+                    breakdown=ScoreBreakdown(final_score=0.9),
+                    explanation=("测试候选",),
+                ),
+            ),
+        )
+    )
+    window.results.setCurrentRow(0)
+    window._show_candidate(0)
+    assert window.claim_button.isVisible() and window.claim_button.isEnabled()
+
+    monkeypatch.setattr(
+        QInputDialog,
+        "getMultiLineText",
+        lambda *args, **kwargs: ("鼠标侧面有划痕", True),
+    )
+    confirmations = []
+    monkeypatch.setattr(
+        QMessageBox,
+        "information",
+        lambda parent, title, message: confirmations.append((title, message)),
+    )
+    window.claim_button.click()
+    claims = window.runtime.claims.list_mine(student)
+    assert len(claims) == 1
+    assert "认领申请已提交" in confirmations[0][0]
+    assert f"#{claims[0].id}" in confirmations[0][1]
+    assert window.claim_button.text() == "已提交认领申请"
+    assert not window.claim_button.isEnabled()
+
+    window.logout_action.trigger()
+    sign_in("finder")
+    finder_window = desktop.window
+    assert finder_window.notifications_button.text() == "消息 · 1"
+    from app.ui.pages.notifications import NotificationCenterDialog
+
+    inbox = NotificationCenterDialog(
+        finder_window.runtime,
+        finder_window.user,
+        finder_window.theme,
+        finder_window,
+    )
+    assert inbox.list.count() == 1
+    assert "收到新的认领申请" in inbox.list.item(0).text()
+    assert inbox.open_claim_button.isEnabled()
+    inbox.open_claim_button.click()
+    assert inbox.result() == QDialog.DialogCode.Accepted
+    assert inbox.selected_claim_id == claims[0].id
+    assert finder_window.runtime.notifications.count_unread(finder_window.user) == 0
+    focused_claims = ClaimCenterDialog(
+        finder_window.runtime,
+        finder_window.user,
+        finder_window.theme,
+        finder_window,
+        focus_claim_id=inbox.selected_claim_id,
+    )
+    assert focused_claims.tabs.tabText(focused_claims.tabs.currentIndex()) == "我收到的"
+    assert focused_claims._selected("received").id == claims[0].id
+    focused_claims.close()
+
+    routed_claims = []
+    monkeypatch.setattr(
+        NotificationCenterDialog,
+        "exec",
+        lambda dialog: (
+            setattr(dialog, "selected_claim_id", claims[0].id)
+            or QDialog.DialogCode.Accepted
+        ),
+    )
+
+    def open_focused_claim(dialog):
+        routed_claims.append(
+            (dialog.tabs.tabText(dialog.tabs.currentIndex()), dialog._selected("received").id)
+        )
+        return QDialog.DialogCode.Rejected
+
+    monkeypatch.setattr(ClaimCenterDialog, "exec", open_focused_claim)
+    finder_window._open_notifications()
+    assert routed_claims == [("我收到的", claims[0].id)]
+    finder_window._refresh_notification_count()
+    assert finder_window.notifications_button.text() == "消息"
+    from app.models.notification import Notification
+
+    assert finder_window.user.id is not None
+    finder_window.runtime.notification_repository.add(
+        Notification(
+            recipient_id=finder_window.user.id,
+            title="新的状态提醒",
+            message="消息计数可以自动更新。",
+        )
+    )
+    finder_window.notification_timer.setInterval(10)
+    QTest.qWait(30)
+    assert finder_window.notifications_button.text() == "消息 · 1"
+    inbox.close()
+
+    finder_window.logout_action.trigger()
+    sign_in("admin")
+    admin_window = desktop.window
+    admin = admin_window.user
+    claim_center = ClaimCenterDialog(
+        admin_window.runtime, admin, admin_window.theme, admin_window
+    )
+    all_claims = claim_center._pages["all"]["list"]
+    assert all_claims.count() == 1
+    assert "林同学" in all_claims.item(0).text()
+    assert claim_center.tabs.tabText(0) == "全部申请"
+
+    history = QueryHistoryDialog(admin_window.runtime, admin, admin_window)
+    assert len(history._queries) == 2
+    assert history.list.count() == 2
+    assert any("林同学" in history.list.item(row).text() for row in range(history.list.count()))
+    assert any("拾得者小林" in history.list.item(row).text() for row in range(history.list.count()))
+    claim_center.close()
+    history.close()
 
 
 def test_modern_controls_and_responsive_archive(desktop_factory):
@@ -245,6 +425,57 @@ def test_modern_controls_and_responsive_archive(desktop_factory):
     assert dialog.cancel.isDefault() and dialog.cancel.hasFocus()
     QTest.keyClick(dialog, Qt.Key.Key_Return)
     assert dialog.result() == ActionDialog.DialogCode.Rejected
+
+
+def test_admin_backup_and_restore_buttons(desktop_factory, monkeypatch, tmp_path):
+    from app.ui.common.widgets import ActionDialog
+    from PySide6.QtWidgets import QFileDialog, QMessageBox
+
+    desktop = desktop_factory(True)
+    login = desktop.login
+    login._fill("admin")
+    submit(login)
+    window = desktop.window
+    assert window.backup_button is not None and window.backup_button.isVisible()
+    assert window.restore_button is not None and window.restore_button.isVisible()
+
+    backup_path = tmp_path / "before-testing.db"
+    monkeypatch.setattr(
+        QFileDialog,
+        "getSaveFileName",
+        lambda *args, **kwargs: (str(backup_path), "SQLite 数据库 (*.db)"),
+    )
+    monkeypatch.setattr(QMessageBox, "information", lambda *args: None)
+    window.backup_button.click()
+    assert backup_path.is_file()
+
+    desktop.accounts.auth.register(
+        username="aftertest",
+        display_name="测试后新账号",
+        password="temporary1",
+    )
+    assert desktop.accounts.auth.authenticate(
+        username="aftertest", password="temporary1"
+    ).username == "aftertest"
+
+    monkeypatch.setattr(
+        QFileDialog,
+        "getOpenFileName",
+        lambda *args, **kwargs: (str(backup_path), "SQLite 数据库 (*.db)"),
+    )
+
+    def confirm(dialog):
+        dialog.accept()
+        return dialog.result()
+
+    monkeypatch.setattr(ActionDialog, "exec", confirm)
+    window.restore_button.click()
+    assert desktop.window is None and login.isVisible()
+    with pytest.raises(AuthenticationError):
+        desktop.accounts.auth.authenticate(username="aftertest", password="temporary1")
+    assert desktop.accounts.auth.authenticate(
+        username="admin", password=DEMO_PASSWORD
+    ).is_admin()
 
 
 def test_demo_cli_isolated(tmp_path, config_file, monkeypatch):

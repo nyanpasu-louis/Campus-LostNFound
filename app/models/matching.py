@@ -174,6 +174,7 @@ class MatchResult:
     model_available: bool = True
     generated_at: datetime = field(default_factory=utc_now)
     warnings: tuple[str, ...] = ()
+    run_id: int | None = None
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "generated_at", ensure_utc(self.generated_at))
@@ -181,6 +182,8 @@ class MatchResult:
             raise ValidationError("candidates 必须是元组")
         if not isinstance(self.warnings, tuple):
             raise ValidationError("warnings 必须是字符串元组")
+        if self.run_id is not None and self.run_id <= 0:
+            raise ValidationError("run_id 必须是正整数")
 
     @property
     def degraded(self) -> bool:
