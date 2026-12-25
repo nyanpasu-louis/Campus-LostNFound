@@ -32,8 +32,9 @@ class CandidateRanker:
         self._modality_fusion_model = modality_fusion_model
 
     def final_score(self, breakdown: ScoreBreakdown) -> float:
-        """Blend learned CLIP fusion with available configured context scores."""
+        """按配置权重合并模型分数与可用的类别、时间和地点分数。"""
         values = self._available_components(breakdown)
+        # 只用有分值的项计算总权重，缺失信息不按零分处理。
         denominator = sum(weight for _name, _value, weight in values)
         if denominator <= 0:
             return 0.0

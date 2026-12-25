@@ -37,6 +37,7 @@ class StructuredDescription:
     condition_note: str | None = None
     source: DescriptionSource = DescriptionSource.USER_RAW
     requires_user_confirmation: bool = True
+    normalized_description: str | None = None
 
     def __post_init__(self) -> None:
         if not isinstance(self.raw_description, str) or not self.raw_description.strip():

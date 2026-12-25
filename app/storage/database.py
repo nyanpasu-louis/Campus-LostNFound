@@ -41,8 +41,7 @@ class Database:
         self._path = Path(database_path)
         self._timeout = timeout
         self._create_parent = create_parent
-        # 每个 Database 实例独立保存当前上下文的事务连接；
-        # 线程 / 异步任务之间不会共享同一个 sqlite3.Connection。
+        # 同一上下文中的仓储调用复用事务连接，由最外层事务负责提交。
         self._active_connection: ContextVar[sqlite3.Connection | None] = ContextVar(
             f"campus_lost_found_active_connection_{id(self)}",
             default=None,
@@ -111,6 +110,7 @@ class Database:
                 yield active
             except BaseException:
                 with suppress(sqlite3.Error):
+                    # SQLite 回滚到保存点后仍保留该保存点，随后需要显式释放。
                     active.execute(f"ROLLBACK TO SAVEPOINT {savepoint}")
                     active.execute(f"RELEASE SAVEPOINT {savepoint}")
                 raise

@@ -14,7 +14,6 @@ import argparse
 import sys
 from collections.abc import Sequence
 from pathlib import Path
-from tempfile import TemporaryDirectory
 
 from app.core.config import load_config
 from app.core.exceptions import AppError
@@ -25,7 +24,6 @@ from app.ui.ui_factory import create_ui_adapter
 
 def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="校园寻物通 - 本地图文匹配的失物招领系统")
-    parser.add_argument("--demo", action="store_true", help="在临时目录演示桌面账号和权限")
     parser.add_argument(
         "--config",
         type=Path,
@@ -44,7 +42,7 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     )
     parser.add_argument(
         "--ui-framework",
-        choices=("streamlit", "pyside6"),
+        choices=("pyside6",),
         default=None,
         help="临时覆盖配置中的 ui.framework",
     )
@@ -53,21 +51,8 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
 
 def main(argv: Sequence[str] | None = None) -> int:
     args = parse_args(argv)
-    if args.demo:
-        with TemporaryDirectory(prefix="campus-demo-") as directory:
-            return _run(args, directory)
-    return _run(args)
-
-
-def _run(args: argparse.Namespace, demo_dir: str | None = None) -> int:
     try:
-        env = None
-        if demo_dir:
-            env = {
-                "CAMPUS_LOST_FOUND_DATA_DIR": demo_dir,
-                "CAMPUS_LOST_FOUND_MODEL_DIR": str(Path(demo_dir) / "models"),
-            }
-        config = load_config(args.config, env=env)
+        config = load_config(args.config)
         paths = config.resolved_paths()
         paths.ensure_directories()
         setup_logging(config.logging, paths.logs_dir)
@@ -89,10 +74,6 @@ def _run(args: argparse.Namespace, demo_dir: str | None = None) -> int:
             logger.info("环境检查通过")
             return 0
 
-        if demo_dir:
-            from app.ui.adapters.pyside_adapter import PySide6Adapter
-
-            return PySide6Adapter(config).run(demo=True)
         adapter = create_ui_adapter(config, framework=args.ui_framework)
         try:
             return adapter.run()

@@ -203,7 +203,8 @@ def restore_backup(
 
 def _connect_readonly(path: Path) -> sqlite3.Connection:
     """以只读 URI 打开数据库，避免校验过程修改备份文件。"""
-    uri = f"file:{path.resolve().as_posix()}?mode=ro"
+    # 用文件 URI 转义路径中的空格和井号，避免 SQLite 将它们误读为 URI 语法。
+    uri = f"{path.resolve().as_uri()}?mode=ro"
     return sqlite3.connect(uri, uri=True)
 
 

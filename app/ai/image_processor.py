@@ -1,6 +1,6 @@
 """图片预处理。
 
-负责格式校验、EXIF 方向纠正、尺寸缩放、张量转换等。当前阶段只保留接口。
+负责格式与大小校验、EXIF 方向纠正、尺寸缩放和模型输入准备。
 """
 
 from __future__ import annotations
@@ -29,7 +29,7 @@ class ProcessedImage:
 
 
 class ImageProcessor:
-    """图片校验与预处理接口骨架。"""
+    """校验拾得照片和失主照片，并转换为模型可处理的图像。"""
 
     def __init__(
         self,

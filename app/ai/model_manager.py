@@ -22,10 +22,7 @@ if TYPE_CHECKING:  # pragma: no cover - 仅用于类型检查
 
 
 class ModelBackend(Protocol):
-    """模型后端协议。
-
-    成员1 可实现具体的 Chinese-CLIP 后端；其他模块只依赖该协议，便于测试替换。
-    """
+    """Chinese-CLIP 推理后端协议，供模型管理器和轻量测试后端共用。"""
 
     @property
     def is_loaded(self) -> bool: ...

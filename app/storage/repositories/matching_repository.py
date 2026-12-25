@@ -12,6 +12,7 @@ from app.storage.repositories._mapping import (
     json_dumps,
     json_loads,
     required_datetime,
+    structured_from_json,
     text_to_datetime,
 )
 
@@ -41,7 +42,7 @@ class MatchingResultRepository:
         if lost_item_id is None:
             raise ValidationError("只有关联已保存失主记录的结果可以持久化")
         lost_item = self._database.query_one(
-            "SELECT id FROM lost_items WHERE id = ?",
+            "SELECT id FROM lost_items WHERE deleted_at IS NULL AND id = ?",
             (lost_item_id,),
         )
         if lost_item is None:
@@ -95,8 +96,9 @@ class MatchingResultRepository:
     def list_for_lost_item(self, lost_item_id: int, *, limit: int = 10) -> list[MatchResult]:
         """读取失主记录最近的匹配运行，按时间倒序返回。"""
         lost = self._database.query_one(
-            "SELECT raw_description, image_paths_json, category, location, lost_at "
-            "FROM lost_items WHERE id = ?",
+            "SELECT raw_description, structured_description_json, image_paths_json, "
+            "category, location, lost_at "
+            "FROM lost_items WHERE deleted_at IS NULL AND id = ?",
             (lost_item_id,),
         )
         if lost is None:
@@ -106,9 +108,13 @@ class MatchingResultRepository:
             "WHERE lost_item_id = ? ORDER BY created_at DESC, id DESC LIMIT ?",
             (lost_item_id, max(1, min(int(limit), 100))),
         )
+        raw = lost["raw_description"] or ""
+        fields = structured_from_json(lost["structured_description_json"], raw_description=raw)
+        if fields and not fields.requires_user_confirmation:
+            raw = fields.normalized_description or raw
         query = MatchQuery(
             lost_item_id=lost_item_id,
-            raw_text=lost["raw_description"] or "",
+            raw_text=raw,
             image_paths=images_from_json(lost["image_paths_json"]),
             category=lost["category"],
             location=lost["location"],

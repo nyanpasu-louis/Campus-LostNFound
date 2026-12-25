@@ -23,6 +23,7 @@ from app.storage.repositories._mapping import (
     structured_to_json,
     text_to_datetime,
 )
+from app.storage.repositories.item_changes import persist_change
 from app.utils.time_utils import utc_now
 
 if TYPE_CHECKING:  # pragma: no cover - 仅用于类型检查
@@ -94,7 +95,7 @@ class FoundItemRepository:
     def get_by_id(self, item_id: int) -> FoundItem | None:
         """按主键查询；不存在返回 ``None``。"""
         row = self._database.query_one(
-            f"SELECT {_COLUMNS} FROM found_items WHERE id = ?",
+            f"SELECT {_COLUMNS} FROM found_items WHERE deleted_at IS NULL AND id = ?",
             (item_id,),
         )
         return None if row is None else _row_to_item(row)
@@ -108,7 +109,7 @@ class FoundItemRepository:
     ) -> list[FoundItem]:
         """列出某个用户发布的招领记录，可按状态过滤。"""
         parameters: list[object] = [finder_id]
-        where = "WHERE finder_id = ?"
+        where = "WHERE deleted_at IS NULL AND finder_id = ?"
         if status is not None:
             where += " AND status = ?"
             parameters.append(status.value)
@@ -129,7 +130,7 @@ class FoundItemRepository:
     ) -> list[FoundItem]:
         """列出可参与匹配的招领记录（仅 ``available``）。"""
         parameters: list[object] = [FoundItemStatus.AVAILABLE.value]
-        where = "WHERE status = ?"
+        where = "WHERE deleted_at IS NULL AND status = ?"
         if category:
             where += " AND category = ?"
             parameters.append(category)
@@ -153,7 +154,7 @@ class FoundItemRepository:
     ) -> list[FoundItem]:
         """信息广场查询：关键词匹配标题、描述、类别与地点。"""
         parameters: list[object] = []
-        conditions: list[str] = []
+        conditions: list[str] = ["deleted_at IS NULL"]
         if status is not None:
             conditions.append("status = ?")
             parameters.append(status.value)
@@ -173,31 +174,41 @@ class FoundItemRepository:
         )
         return [_row_to_item(row) for row in rows]
 
-    def count(self) -> int:
+    def count(self, *, include_deleted: bool = False) -> int:
         """返回招领记录总数（所有状态）。"""
-        row = self._database.query_one("SELECT COUNT(*) AS total FROM found_items")
+        where = "" if include_deleted else " WHERE deleted_at IS NULL"
+        row = self._database.query_one("SELECT COUNT(*) AS total FROM found_items" + where)
         return int(row["total"]) if row is not None else 0
 
     def list_all(self, *, limit: int = 500) -> list[FoundItem]:
         """按主键顺序列出招领记录（本地档案页使用）。"""
         rows = self._database.query_all(
-            f"SELECT {_COLUMNS} FROM found_items ORDER BY id LIMIT ?",
+            f"SELECT {_COLUMNS} FROM found_items WHERE deleted_at IS NULL ORDER BY id LIMIT ?",
             (max(1, min(int(limit), 1000)),),
         )
         return [_row_to_item(row) for row in rows]
 
+    def display_id_taken(self, display_id: str) -> bool:
+        # 逻辑删除的样本仍占用编号，重启时不可再次导入。
+        return self._database.query_one(
+            "SELECT id FROM found_items WHERE display_id = ?", (display_id,)
+        ) is not None
+
     def get_by_display_id(self, display_id: str) -> FoundItem | None:
         """按展示编号查询；用于原型档案导入时去重。"""
         row = self._database.query_one(
-            f"SELECT {_COLUMNS} FROM found_items WHERE display_id = ?",
+            f"SELECT {_COLUMNS} FROM found_items WHERE deleted_at IS NULL AND display_id = ?",
             (display_id,),
         )
         return None if row is None else _row_to_item(row)
 
+    def change(self, item: FoundItem, *, delete: bool = False) -> None:
+        persist_change(self._database, item, delete=delete)
+
     def update_status(self, item_id: int, status: FoundItemStatus) -> None:
         """更新状态；合法状态流转由业务服务层保证。"""
         affected = self._database.execute(
-            "UPDATE found_items SET status = ?, updated_at = ? WHERE id = ?",
+            "UPDATE found_items SET status = ?, updated_at = ? WHERE deleted_at IS NULL AND id = ?",
             (status.value, datetime_to_text(utc_now()), item_id),
         )
         if affected == 0:
@@ -217,7 +228,7 @@ class FoundItemRepository:
         placeholders = ", ".join("?" for _ in identifiers)
         return self._database.execute(
             f"UPDATE found_items SET finder_id = ?, updated_at = ? "
-            f"WHERE finder_id = ? AND display_id IN ({placeholders})",
+            f"WHERE deleted_at IS NULL AND finder_id = ? AND display_id IN ({placeholders})",
             (
                 new_finder_id,
                 datetime_to_text(utc_now()),
@@ -234,7 +245,7 @@ class FoundItemRepository:
         """
         affected = self._database.execute(
             "UPDATE found_items SET status = ?, updated_at = ? "
-            "WHERE id = ? AND status = ? AND NOT EXISTS ("
+            "WHERE deleted_at IS NULL AND id = ? AND status = ? AND NOT EXISTS ("
             "SELECT 1 FROM claims WHERE found_item_id = ? "
             "AND status IN ('pending_review', 'approved'))",
             (

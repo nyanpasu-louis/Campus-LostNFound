@@ -106,6 +106,7 @@ class ClaimService:
             if finder is None or not finder.is_active:
                 raise ClaimStateError("这条拾得档案没有可处理认领的有效拾得者")
 
+            # 在创建申请的事务内检查重复提交，避免两次请求都通过检查。
             duplicate = self._claims.find_active(
                 lost_item_id=lost_item_id,
                 found_item_id=found_item_id,
@@ -196,6 +197,7 @@ class ClaimService:
             if approved:
                 self._found_items.update_status(found_item.id, FoundItemStatus.RESERVED)
                 rejected_ids: list[int] = []
+                # 同一件招领物品只能交给一人，拒绝其余申请时还要同步各自的寻物状态。
                 for other in other_active:
                     if other.status != ClaimStatus.PENDING_REVIEW:
                         continue
@@ -365,6 +367,7 @@ class ClaimService:
             if claim.appeal_status != AppealStatus.NONE:
                 raise ClaimStateError("该认领申请已经提交过管理员复核")
 
+            self._get_lost_item(claim.lost_item_id)
             claim.appeal_status = AppealStatus.PENDING
             claim.appeal_message = message
             claim.appealed_at = utc_now()
@@ -510,6 +513,7 @@ class ClaimService:
         item = self._lost_items.get_by_id(lost_item_id)
         if item is None or item.status in (LostItemStatus.CLOSED, LostItemStatus.CANCELLED):
             return
+        # 一条寻物记录可能关联多件招领物品，单次拒绝或撤销不能直接决定其状态。
         active = self._claims.list_active_for_lost(
             lost_item_id,
             exclude_claim_id=exclude_claim_id,

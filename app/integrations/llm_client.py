@@ -2,7 +2,7 @@
 
 设计原则：
 - 云端 LLM 只是辅助模块，未配置或网络失败时不得影响基础业务；
-- API Key 只从环境变量读取，禁止写入配置文件或日志；
+- API Key 来自环境变量或桌面加密存储，禁止写入明文配置或日志；
 - 网络请求必须设置超时，并限制重试次数。
 """
 
@@ -109,7 +109,6 @@ class OpenAICompatibleLLMClient:
         }
         body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
         headers = {
-            "Authorization": f"Bearer {self._api_key}",
             "Content-Type": "application/json; charset=utf-8",
         }
 
@@ -121,6 +120,8 @@ class OpenAICompatibleLLMClient:
                 http_request = urllib.request.Request(
                     url, data=body, headers=headers, method="POST"
                 )
+                # 跳转到其他地址时禁止转发凭据。
+                http_request.add_unredirected_header("Authorization", f"Bearer {self._api_key}")
                 with urllib.request.urlopen(
                     http_request, timeout=self._config.timeout_seconds
                 ) as response:

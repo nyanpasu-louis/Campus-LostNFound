@@ -16,6 +16,7 @@ from PySide6.QtWidgets import (
     QGridLayout,
     QHBoxLayout,
     QLabel,
+    QLineEdit,
     QListView,
     QPushButton,
     QVBoxLayout,
@@ -193,6 +194,15 @@ class LocationPicker(QWidget):
         self.place_combo.currentIndexChanged.connect(self._populate_floors)
         self.floor_combo.currentIndexChanged.connect(self._populate_rooms)
         self._populate_places()
+        self.custom = QLineEdit()
+        self.custom.setAccessibleName("手动填写地点")
+        self.custom.setPlaceholderText("或填写地点，优先使用此处内容")
+        if wide:
+            form.addWidget(self.custom, 4, 0, 1, 2)
+        else:
+            form.addRow("自填地点", self.custom)
+        for combo in (self.campus_combo, self.place_combo, self.floor_combo, self.room_combo):
+            combo.currentTextChanged.connect(self.custom.clear)
 
     def _populate_places(self) -> None:
         campus = self.campuses[self.campus_combo.currentData()]
@@ -316,6 +326,8 @@ class LocationPicker(QWidget):
         dialog.deleteLater()
 
     def value(self) -> str:
+        if self.custom.text().strip():
+            return self.custom.text().strip()
         place = self.place_combo.currentData()
         if not place:
             return ""

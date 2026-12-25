@@ -61,7 +61,7 @@ def load_image_thumbnail(
 ) -> PILImage:
     """加载图片并生成缩略图（延迟导入 Pillow）。
 
-    TODO(成员1)：实现 EXIF 方向纠正、透明通道处理与异常图片的健壮回退。
+    图片方向校正由 ``ImageProcessor`` 在模型预处理阶段统一完成。
     """
     try:
         from PIL import Image

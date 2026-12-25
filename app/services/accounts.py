@@ -11,10 +11,8 @@ from app.storage.db_initializer import initialize_database
 from app.storage.repositories.log_repository import LogRepository
 from app.storage.repositories.user_repository import UserRepository
 
-DEMO_PASSWORD = "Campus2026"
-DEMO_ADMIN = "admin"
-DEMO_USER = "student"
-DEMO_FINDER = "finder"
+INITIAL_ADMIN_USERNAME = "admin"
+INITIAL_ADMIN_PASSWORD = "Campus2026"
 
 
 @dataclass(frozen=True)
@@ -32,10 +30,11 @@ class Accounts:
             AdminService(users, LogRepository(database), database, permissions=PermissionService()),
         )
 
-    def seed_demo(self) -> None:
-        """仅在 --demo 创建的临时新库中调用。"""
-        self.auth.setup_admin(
-            username=DEMO_ADMIN, display_name="值班管理员", password=DEMO_PASSWORD
-        )
-        self.auth.register(username=DEMO_USER, display_name="林同学", password=DEMO_PASSWORD)
-        self.auth.register(username=DEMO_FINDER, display_name="拾得者小林", password=DEMO_PASSWORD)
+    def ensure_initial_admin(self) -> None:
+        """仅在尚无管理员时初始化，后续启动保留现有账号及其密码。"""
+        if self.auth.needs_setup():
+            self.auth.setup_admin(
+                username=INITIAL_ADMIN_USERNAME,
+                display_name="系统管理员",
+                password=INITIAL_ADMIN_PASSWORD,
+            )

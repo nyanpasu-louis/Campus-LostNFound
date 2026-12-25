@@ -35,7 +35,27 @@ if not defined BASE_PY (
     if not errorlevel 1 set "BASE_PY=python"
 )
 if not defined BASE_PY (
-    echo [ERROR] Install Python 3.11 or 3.12 from python.org, then run this script again.
+    if defined CONDA_PREFIX if exist "%CONDA_PREFIX%\python.exe" (
+        "%CONDA_PREFIX%\python.exe" -c "import sys; sys.exit(sys.version_info[:2] not in ((3, 11), (3, 12)))" >nul 2>&1
+        if not errorlevel 1 (
+            set "PATH=%CONDA_PREFIX%;%PATH%"
+            set "BASE_PY=python"
+        )
+    )
+)
+if not defined BASE_PY if defined CONDA_EXE (
+    for %%P in ("%CONDA_EXE%") do (
+        if exist "%%~dpP..\python.exe" (
+            "%%~dpP..\python.exe" -c "import sys; sys.exit(sys.version_info[:2] not in ((3, 11), (3, 12)))" >nul 2>&1
+            if not errorlevel 1 (
+                set "PATH=%%~dpP..;%PATH%"
+                set "BASE_PY=python"
+            )
+        )
+    )
+)
+if not defined BASE_PY (
+    echo [ERROR] Install or activate Python 3.11 or 3.12, then run this script again.
     goto :stop
 )
 set "STEP=creating .venv"
@@ -45,6 +65,7 @@ if errorlevel 1 goto :failed
 set "APP_PY=%CD%\.venv\Scripts\python.exe"
 
 :install_desktop
+if /i "%~1"=="--prepare-qt" goto :prepare_qt
 echo [Setup] Python: "%APP_PY%"
 set "STEP=preparing pip"
 "%APP_PY%" -m pip --version >nul 2>&1
@@ -58,7 +79,6 @@ echo [Setup] Checking desktop dependencies...
 if errorlevel 1 goto :failed
 
 if /i "%~1"=="--help" goto :launch
-if /i "%~1"=="--demo" goto :launch
 if /i "%~1"=="-h" goto :launch
 set "STEP=checking for local model weights"
 "%APP_PY%" -c "import sys; from main import parse_args; from app.core.config import load_config; from app.core.paths import DEFAULT_WORKSPACE_CLIP_WEIGHTS, iter_model_weight_files; config = load_config(parse_args(sys.argv[1:]).config); sys.exit(10 if iter_model_weight_files(config.resolved_model_dir()) or DEFAULT_WORKSPACE_CLIP_WEIGHTS.is_file() else 0)" %*
@@ -88,6 +108,19 @@ if not "%RESULT%"=="0" echo [ERROR] The program exited with code %RESULT%.
 popd
 if not "%RESULT%"=="0" if not "%CAMPUS_LAUNCH_NO_PAUSE%"=="1" pause
 exit /b %RESULT%
+
+:prepare_qt
+set "STEP=preparing the PySide6 launcher"
+"%APP_PY%" -c "from PySide6 import QtWidgets, QtSvg" >nul 2>&1
+if errorlevel 1 (
+    "%APP_PY%" start.pyw --notice
+    "%APP_PY%" -c "import subprocess, sys, tomllib; from pathlib import Path; deps = tomllib.loads(Path('pyproject.toml').read_text(encoding='utf-8'))['project']['optional-dependencies']['pyside6']; sys.exit(subprocess.call([sys.executable, '-m', 'pip', 'install', *deps]))"
+    if errorlevel 1 goto :failed
+)
+"%APP_PY%" -c "import sys; from pathlib import Path; print(Path(sys.executable).with_name('pythonw.exe'))"
+if errorlevel 1 goto :failed
+popd
+exit /b 0
 
 :failed
 echo [ERROR] Failed while %STEP%. See the output above.

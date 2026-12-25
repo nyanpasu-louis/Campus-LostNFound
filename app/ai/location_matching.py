@@ -1,4 +1,4 @@
-"""Campus-location alias resolution and granularity scoring for the prototype."""
+"""解析校园地点别名，按双方提供的地点细节评分。"""
 
 from __future__ import annotations
 
@@ -98,11 +98,7 @@ def _match_alias(
 
 
 def parse_location(raw: str) -> ParsedLocation:
-    """Resolve known campus aliases and extract building/floor/room tokens.
-
-    The alias table is intentionally local and deterministic. Unknown places are
-    left unparsed instead of being guessed.
-    """
+    """根据本地别名表识别校区，并提取楼宇、楼层和房间信息。"""
     text = _compact(raw)
     campus, remaining = _match_alias(text, CAMPUS_ALIASES)
     building, remaining = _match_alias(remaining, BUILDING_ALIASES)
@@ -126,9 +122,7 @@ def parse_location(raw: str) -> ParsedLocation:
         room = _replace_chinese_number(token)
         remaining = remaining.replace(room_match.group(0), "", 1)
 
-    # For campus-directory locations not covered by explicit aliases, the
-    # remaining text after removing campus/floor/room is the selected building
-    # or place label. This keeps matching deterministic without an external API.
+    # 没有命中别名时，去掉校区、楼层和房间信息，用剩余文字作为楼名或地点名。
     if building is None:
         residual_building = _compact(remaining)
         if residual_building and residual_building not in {"校区", "校园", "附近"}:
@@ -145,12 +139,7 @@ def parse_location(raw: str) -> ParsedLocation:
 
 
 def score_location(query_text: str, candidate_text: str) -> LocationMatch:
-    """Score common location granularity; exact text is only an unknown-place fallback.
-
-    Heuristic levels: exact room 1.00; same floor without room detail 0.80;
-    different rooms on the same floor 0.65; same building without a shared floor
-    0.55; different floors in the same building 0.40; campus-only overlap 0.20.
-    """
+    """按双方都能识别的最细层级评分。无法识别地点时只比较完整文本。"""
     query = parse_location(query_text)
     candidate = parse_location(candidate_text)
     if not query.recognized or not candidate.recognized:

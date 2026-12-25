@@ -14,7 +14,7 @@ class PySide6Adapter(BaseUIAdapter):
 
     framework_name = "pyside6"
 
-    def run(self, *, demo: bool = False) -> int:
+    def run(self) -> int:
         """启动校园寻物通桌面工作台。"""
         try:
             from app.ui.pyside_app import run_pyside_app
@@ -25,7 +25,7 @@ class PySide6Adapter(BaseUIAdapter):
                     "请运行 python -m pip install -e '.[pyside6]'。"
                 ) from exc
             raise
-        return run_pyside_app(self.config, demo=demo)
+        return run_pyside_app(self.config)
 
 
 __all__ = ["PySide6Adapter"]

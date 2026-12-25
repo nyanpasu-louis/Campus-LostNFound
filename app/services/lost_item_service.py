@@ -14,6 +14,7 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
+from dataclasses import replace
 from datetime import datetime
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -24,6 +25,7 @@ from app.core.exceptions import (
     NotFoundError,
     ValidationError,
 )
+from app.models.description import StructuredDescription
 from app.models.lost_item import LostItem, LostItemStatus
 from app.models.user import User
 from app.services.permission_service import Action, PermissionService
@@ -57,6 +59,7 @@ class LostItemService:
         *,
         title: str,
         raw_description: str,
+        structured_description: StructuredDescription | None = None,
         category: str | None = None,
         location: str | None = None,
         lost_at: datetime | None = None,
@@ -70,6 +73,7 @@ class LostItemService:
             owner_id=owner_id,
             title=title,
             raw_description=raw_description,
+            structured_description=structured_description,
             category=category,
             location=location,
             lost_at=lost_at,
@@ -125,6 +129,58 @@ class LostItemService:
             limit=limit,
         )
 
+    def update(
+        self,
+        actor: User,
+        item_id: int,
+        *,
+        title: str,
+        raw_description: str,
+        location: str | None,
+        category: str | None,
+        lost_at: datetime | None,
+        image_paths: Sequence[str] | None = None,
+        structured_description: StructuredDescription | None = None,
+        expected_updated_at: datetime | None = None,
+    ) -> LostItem:
+        item = self.get(actor, item_id)
+        self._permissions.require_owner_or_admin(actor, item.owner_id)
+        if expected_updated_at is not None and item.updated_at != expected_updated_at:
+            raise ConflictError("记录已变化，请重新打开。")
+        updated = replace(
+            item,
+            title=title,
+            raw_description=raw_description,
+            location=location,
+            category=category,
+            lost_at=lost_at,
+            image_paths=item.image_paths
+            if image_paths is None
+            else self._normalize_image_paths(image_paths),
+            structured_description=structured_description,
+        )
+        self._repository.change(updated)
+        record_operation(
+            self._logs,
+            action="lost_item.update",
+            actor_id=ensure_actor_id(actor),
+            target_type="lost_item",
+            target_id=item_id,
+        )
+        return updated
+
+    def delete(self, actor: User, item_id: int) -> None:
+        item = self.get(actor, item_id)
+        self._permissions.require_owner_or_admin(actor, item.owner_id)
+        self._repository.change(item, delete=True)
+        record_operation(
+            self._logs,
+            action="lost_item.delete",
+            actor_id=ensure_actor_id(actor),
+            target_type="lost_item",
+            target_id=item_id,
+        )
+
     def close(self, actor: User, item_id: int) -> LostItem:
         """关闭本人发布的寻物信息。
 
@@ -177,9 +233,7 @@ class LostItemService:
             if not isinstance(raw_path, str) or not raw_path.strip():
                 raise ValidationError("图片路径必须是非空字符串")
             path = raw_path.strip()
-            # absolute_path 会阻止 ``..`` 与绝对路径越权。
             self._image_storage.absolute_path(path)
-            # 统一使用 POSIX 风格相对路径入库，避免 Windows / Linux 分隔符差异。
             normalized.append(Path(path).as_posix())
         return tuple(normalized)
 

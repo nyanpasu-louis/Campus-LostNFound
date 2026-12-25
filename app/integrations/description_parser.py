@@ -30,7 +30,9 @@ _SYSTEM_PROMPT = (
     "你是校园失物招领系统的描述整理助手。只输出一个 JSON 对象，"
     "不要输出解释、Markdown 代码块或任何多余文字。"
     f"允许的字段只有：{', '.join(sorted(ALLOWED_FIELDS))}。"
-    "无法确定的字段请省略或使用 null，keywords 请使用字符串数组。"
+    "item_name 是物品名称，category 是类别，color 是颜色，keywords 是外观特征字符串数组，"
+    "location_hint 是地点，event_time_text 是原文中的遗失或拾得时间。"
+    "无法确定的字段请省略或使用 null。"
     "不得输出所有权、用户身份、匹配概率、置信度或其他判断性字段，"
     "也不要编造原始描述中不存在的信息。"
 )

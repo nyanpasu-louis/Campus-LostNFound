@@ -1,4 +1,4 @@
-"""Supervised fusion of Chinese-CLIP modality similarities for ranking."""
+"""使用训练得到的模型融合 Chinese-CLIP 各模态的相似度。"""
 
 from __future__ import annotations
 
@@ -21,7 +21,7 @@ FEATURE_NAMES: tuple[str, ...] = MODALITY_NAMES + tuple(
 
 @dataclass(frozen=True, slots=True)
 class ModalityFusionModel:
-    """Standardized logistic-regression coefficients saved as portable JSON."""
+    """保存标准化参数和逻辑回归系数，支持从 JSON 加载。"""
 
     means: tuple[float, ...]
     scales: tuple[float, ...]
@@ -50,7 +50,7 @@ class ModalityFusionModel:
 
     @classmethod
     def from_json(cls, path: Path) -> ModalityFusionModel:
-        """Load a model produced by ``scripts/train_modality_ranker.py``."""
+        """从训练导出的 JSON 文件加载融合模型。"""
         payload = json.loads(path.read_text(encoding="utf-8"))
         scaler = payload["scaler"]
         linear = payload["linear_model"]
@@ -67,16 +67,13 @@ class ModalityFusionModel:
         self,
         modality_scores: Mapping[str, float],
     ) -> tuple[float, ...]:
-        """Normalize CLIP scores and retain availability flags.
-
-        Time and location are intentionally excluded: the current event metadata is
-        synthetic, so it must not teach the learned model a false context weight.
-        """
+        """按固定顺序拼接归一化分数和可用性标记。训练样本的时间和地点为模拟数据，因此由排序器单独评分。"""
         normalized: list[float] = []
         available: list[float] = []
         for name in MODALITY_NAMES:
             score = modality_scores.get(name)
             if score is None:
+                # 余弦值为 -1 时归一化结果也为零，需用额外标记区分缺失值。
                 normalized.append(0.0)
                 available.append(0.0)
                 continue
@@ -101,7 +98,7 @@ class ModalityFusionModel:
         self,
         modality_scores: Mapping[str, float],
     ) -> float:
-        """Return the learned linear score before logistic squashing."""
+        """计算应用 Sigmoid 函数前的线性得分。"""
         return self.intercept + sum(
             value * coefficient
             for value, coefficient in zip(
@@ -115,7 +112,7 @@ class ModalityFusionModel:
         self,
         modality_scores: Mapping[str, float],
     ) -> float:
-        """Map the ranking score to [0, 1]; this is not a match probability."""
+        """将排序分数映射到 [0, 1]，该值不能解释为匹配概率。"""
         decision = max(-30.0, min(30.0, self.decision_value(modality_scores)))
         return 1.0 / (1.0 + math.exp(-decision))
 
@@ -123,7 +120,7 @@ class ModalityFusionModel:
         self,
         modality_scores: Mapping[str, float],
     ) -> tuple[tuple[str, float], ...]:
-        """Return per-modality contributions to the learned AI score."""
+        """合并每种模态的分数项和可用性项，得到它对线性得分的贡献。"""
         standardized = self._standardized(modality_scores)
         contributions = []
         for index, name in enumerate(MODALITY_NAMES):

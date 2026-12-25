@@ -33,7 +33,6 @@ OPTIONAL_PACKAGES: dict[str, str] = {
     "NumPy": "numpy",
     "PyTorch": "torch",
     "cn_clip": "cn_clip",
-    "Streamlit": "streamlit",
     "PySide6": "PySide6",
 }
 
@@ -187,12 +186,17 @@ class StartupChecker:
         )
 
     def _check_llm(self, required: bool) -> CheckResult:
-        llm = self._config.llm
+        from app.storage.llm_settings import read_desktop_llm
+
+        profile = read_desktop_llm(self._config)
+        llm = profile.settings
+        if profile.unreadable:
+            return CheckResult("云端 LLM", STATUS_ERROR if required else STATUS_WARNING,
+                               "无法读取桌面云端设置，已切换到本地规则")
         if not llm.enabled:
             return CheckResult("云端 LLM", STATUS_OK, "未启用，按离线模式运行")
-        api_key = _read_api_key(llm.api_key_env)
-        if api_key is None:
-            detail = f"已启用但未设置环境变量 {llm.api_key_env}，描述整理功能将不可用"
+        if not profile.key:
+            detail = f"已启用但未设置环境变量 {llm.api_key_env}，描述整理将使用本地规则"
             return CheckResult(
                 "云端 LLM",
                 STATUS_ERROR if required else STATUS_WARNING,
@@ -202,9 +206,7 @@ class StartupChecker:
 
     def _check_optional_packages(self, require_model: bool) -> CheckResult:
         relevant = ["python-dotenv", "Pillow", "NumPy", "PyTorch", "cn_clip"]
-        if self._config.ui.framework == "streamlit":
-            relevant.append("Streamlit")
-        elif self._config.ui.framework == "pyside6":
+        if self._config.ui.framework == "pyside6":
             relevant.append("PySide6")
         missing = [name for name in relevant if not _has_module(OPTIONAL_PACKAGES[name])]
         if not missing:
@@ -238,13 +240,6 @@ def _is_writable(directory: Path) -> bool:
             return True
     except OSError:
         return False
-
-
-def _read_api_key(env_name: str) -> str | None:
-    import os
-
-    value = os.environ.get(env_name, "").strip()
-    return value or None
 
 
 __all__ = [

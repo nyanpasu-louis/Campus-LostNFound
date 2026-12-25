@@ -268,7 +268,9 @@ class ClaimCenterDialog(FluentDialog):
                 claim.status in (ClaimStatus.PENDING_REVIEW, ClaimStatus.APPROVED)
             )
             buttons["1"].setEnabled(
-                claim.status == ClaimStatus.REJECTED and claim.appeal_status == AppealStatus.NONE
+                lost is not None and found is not None
+                and claim.status == ClaimStatus.REJECTED
+                and claim.appeal_status == AppealStatus.NONE
             )
         elif key == "received":
             buttons["0"].setEnabled(claim.status == ClaimStatus.PENDING_REVIEW)
@@ -381,6 +383,9 @@ class QueryHistoryDialog(FluentDialog):
         self.runtime = runtime
         self.user = user
         self.selected_result = None
+        self.edit_request = None
+        self.rematch_id = None
+        self.deleted_ids = set()
         self._queries = (
             runtime.lost_items.list_all(user, limit=500)
             if user.is_admin()
@@ -405,7 +410,17 @@ class QueryHistoryDialog(FluentDialog):
         self.open_button.setEnabled(False)
         right = QVBoxLayout()
         right.addWidget(self.details, 1)
-        right.addWidget(self.open_button, 0, Qt.AlignmentFlag.AlignRight)
+        actions = QHBoxLayout()
+        self.edit_button = QPushButton("修改")
+        self.delete_button = QPushButton("删除")
+        self.rematch_button = QPushButton("重新匹配")
+        for button in (self.edit_button, self.delete_button, self.rematch_button, self.open_button):
+            actions.addWidget(button)
+            button.setEnabled(False)
+        self.edit_button.clicked.connect(self._edit)
+        self.delete_button.clicked.connect(self._delete)
+        self.rematch_button.clicked.connect(self._rematch)
+        right.addLayout(actions)
         body.addWidget(self.list, 1)
         body.addLayout(right, 1)
         layout.addLayout(body, 1)
@@ -429,17 +444,50 @@ class QueryHistoryDialog(FluentDialog):
         else:
             self.details.setPlainText("还没有保存的失物查询。")
 
+    def _edit(self):
+        self.edit_request = self._queries[self.list.currentRow()]
+        self.accept()
+
+    def _rematch(self):
+        self.rematch_id = self._queries[self.list.currentRow()].id
+        self.accept()
+
+    def _delete(self):
+        row = self.list.currentRow()
+        query = self._queries[row]
+        confirm = ActionDialog(
+            self, "删除寻物记录", "将移出查询历史并清除对应匹配结果。", action="删除"
+        )
+        if not confirm.exec():
+            return
+        try:
+            self.runtime.lost_items.delete(self.runtime.actor, query.id)
+        except AppError as exc:
+            self.details.setPlainText(str(exc))
+            return
+        self.deleted_ids.add(query.id)
+        self._queries.pop(row)
+        self.list.takeItem(row)
+        self._selection_changed(self.list.currentRow())
+
     def _selection_changed(self, row: int) -> None:
+        for button in (self.edit_button, self.delete_button, self.rematch_button):
+            button.setEnabled(False)
         if not 0 <= row < len(self._queries):
             self.details.clear()
             self.open_button.setEnabled(False)
             return
         query = self._queries[row]
+        allowed = query.owner_id == self.user.id or self.user.is_admin()
+        editable = allowed and query.status.value in ("open", "matched")
+        self.edit_button.setEnabled(editable)
+        self.rematch_button.setEnabled(editable)
+        self.delete_button.setEnabled(allowed and query.status.value != "claim_pending")
         results = self.runtime.matching_repository.list_for_lost_item(int(query.id), limit=1)
         owner = self.runtime.users.get_by_id(query.owner_id) if self.user.is_admin() else None
         owner_line = f"查询用户  {owner.display_name}\n" if owner is not None else ""
         self.details.setPlainText(
-            f"{owner_line}物品描述  {query.raw_description or '仅上传照片'}\n"
+            f"{owner_line}物品描述  {query.description or '仅上传照片'}\n"
             f"遗失时间  {_when(query.lost_at)}\n"
             f"遗失地点  {query.location or '—'}\n"
             f"匹配结果  {len(results[0].candidates) if results else 0} 条候选"

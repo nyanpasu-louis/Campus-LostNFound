@@ -8,7 +8,7 @@
 
 安全约定：
 
-- API Key 等敏感信息只允许通过环境变量提供；
+- 本模块从环境变量读取 API Key，桌面端另支持使用 Windows 加密存储；
 - ``config.json`` 中仅保存环境变量名称（``llm.api_key_env``），不保存密钥本体。
 """
 
@@ -33,7 +33,7 @@ DEFAULT_CONFIG_PATH = PROJECT_ROOT / "config.json"
 ENV_PREFIX = "CAMPUS_LOST_FOUND_"
 
 SUPPORTED_ENVIRONMENTS = ("development", "testing", "production")
-SUPPORTED_UI_FRAMEWORKS = ("unset", "streamlit", "pyside6")
+SUPPORTED_UI_FRAMEWORKS = ("pyside6",)
 SUPPORTED_DEVICES = ("auto", "cpu", "cuda", "mps")
 SUPPORTED_LOG_LEVELS = ("DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL")
 
@@ -42,7 +42,7 @@ DEFAULT_CONFIG: dict[str, Any] = {
     "app": {
         "name": "校园寻物通",
         "version": "0.1.0",
-        "environment": "development",
+        "environment": "production",
     },
     "paths": {
         "data_dir": "data",
@@ -177,7 +177,7 @@ class MatchingConfig:
 
 @dataclass(frozen=True, slots=True)
 class UIConfig:
-    """UI 框架选择。当前阶段允许 ``unset``，以便后续在 Streamlit 与 PySide6 之间决策。"""
+    """桌面界面配置。"""
 
     framework: str
 
@@ -282,7 +282,7 @@ def get_env_api_key(
 def get_llm_api_key(config: AppConfig, *, env: Mapping[str, str] | None = None) -> str | None:
     """从环境变量读取 LLM API Key；未配置时返回 ``None``。
 
-    该函数是读取密钥的唯一入口，禁止把返回值写入配置文件或日志。
+    禁止把返回值写入明文配置文件或日志。
     """
     return get_env_api_key(config.llm.api_key_env, env=env)
 
@@ -444,16 +444,7 @@ def validate_config(raw: Mapping[str, Any]) -> None:
         )
 
     llm = _section(raw, "llm", "llm")
-    enabled = _boolean(llm, "enabled", "llm.enabled")
-    _text(llm, "provider", "llm.provider")
-    base_url = _optional_text(llm, "base_url", "llm.base_url")
-    model = _optional_text(llm, "model", "llm.model")
-    _text(llm, "api_key_env", "llm.api_key_env")
-    _number(llm, "timeout_seconds", "llm.timeout_seconds", minimum=1, maximum=300)
-    _integer(llm, "max_retries", "llm.max_retries", minimum=0, maximum=10)
-    _number(llm, "temperature", "llm.temperature", minimum=0, maximum=2)
-    if enabled and (not base_url or not model):
-        raise ConfigError("启用 LLM 时必须同时配置 llm.base_url 与 llm.model")
+    validate_llm_config(llm)
 
     logging_cfg = _section(raw, "logging", "logging")
     level = _text(logging_cfg, "level", "logging.level").upper()
@@ -466,6 +457,19 @@ def validate_config(raw: Mapping[str, Any]) -> None:
         raise ConfigError("配置项 logging.file_name 必须是不含路径的 .log 文件名")
     _integer(logging_cfg, "max_bytes", "logging.max_bytes", minimum=1024)
     _integer(logging_cfg, "backup_count", "logging.backup_count", minimum=0, maximum=100)
+
+
+def validate_llm_config(llm: Mapping[str, Any]) -> None:
+    enabled = _boolean(llm, "enabled", "llm.enabled")
+    _text(llm, "provider", "llm.provider")
+    base_url = _optional_text(llm, "base_url", "llm.base_url")
+    model = _optional_text(llm, "model", "llm.model")
+    _text(llm, "api_key_env", "llm.api_key_env")
+    _number(llm, "timeout_seconds", "llm.timeout_seconds", minimum=1, maximum=300)
+    _integer(llm, "max_retries", "llm.max_retries", minimum=0, maximum=10)
+    _number(llm, "temperature", "llm.temperature", minimum=0, maximum=2)
+    if enabled and (not base_url or not model):
+        raise ConfigError("启用 LLM 时必须同时配置 llm.base_url 与 llm.model")
 
 
 class ConfigManager:

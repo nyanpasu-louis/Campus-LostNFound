@@ -65,7 +65,7 @@ class LocalValidationStore:
             )
             """
         )
-        # Existing workbench archives and samples have no known publisher.
+        # 旧档案和样例没有发布者信息，迁移时保留空值。
         with self._database.transaction() as db:
             columns = db.execute("PRAGMA table_info(local_validation_found_records)")
             if "finder_id" not in {row["name"] for row in columns}:

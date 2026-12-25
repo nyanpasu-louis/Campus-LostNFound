@@ -1,4 +1,4 @@
-"""图文匹配业务服务骨架。
+"""图文匹配业务服务。
 
 本服务负责编排：
 1. 权限校验；
@@ -89,6 +89,7 @@ class MatchingService:
             if query.lost_at is not None
             else None
         )
+        # 先按时间下限多取一些记录，再检查双向时间窗。类别只影响优先级，避免漏掉分类不同的同一件物品。
         retrieval_limit = max(query.limit, self._candidate_filter.candidate_limit)
         candidates = self._found_items.list_open_candidates(
             category=None,
@@ -117,7 +118,7 @@ class MatchingService:
         )
         query = MatchQuery(
             lost_item_id=lost_item_id,
-            raw_text=lost_item.raw_description,
+            raw_text=lost_item.description,
             image_paths=lost_item.image_paths,
             category=lost_item.category,
             location=lost_item.location,
@@ -157,6 +158,7 @@ class MatchingService:
         image_paths = list(query.image_paths)
         for record in records:
             image_paths.extend(record.image_paths)
+        # 查询和候选可能引用同一张图。按首次出现的顺序去重，便于将批量编码结果映射回路径。
         unique_image_paths = list(dict.fromkeys(image_paths))
         image_vectors: dict[str, tuple[float, ...]] = {}
         text_vectors: dict[str, tuple[float, ...]] = {}
@@ -170,11 +172,12 @@ class MatchingService:
             texts: list[str] = []
             if query.raw_text.strip():
                 texts.append(query.raw_text)
-            texts.extend(record.raw_description for record in records)
+            texts.extend(record.description for record in records)
             if texts:
                 encoded_texts = self._text_extractor.extract_texts(texts)
                 text_vectors = dict(zip(texts, encoded_texts, strict=True))
         except ModelNotAvailableError as exc:
+            # 丢弃已算出的部分向量，让所有候选统一按可用的类别、时间和地点信息评分。
             model_available = False
             image_vectors.clear()
             text_vectors.clear()
@@ -199,7 +202,7 @@ class MatchingService:
             candidate_images = [
                 image_vectors[path] for path in record.image_paths if path in image_vectors
             ]
-            candidate_text = text_vectors.get(record.raw_description)
+            candidate_text = text_vectors.get(record.description)
             modality_scores: dict[str, float] = {}
             if query_images and candidate_images:
                 modality_scores["image_to_image"] = mean(
@@ -223,6 +226,7 @@ class MatchingService:
                     candidate_text,
                 )
 
+            # 每个可用的图文组合占一份权重，避免图片多的记录在求均值时占优。
             model_similarity = mean(modality_scores.values()) if modality_scores else None
             normalized_similarity = (
                 self._similarity.normalize_similarity(model_similarity)

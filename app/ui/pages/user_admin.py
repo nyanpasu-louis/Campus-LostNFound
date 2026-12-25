@@ -3,6 +3,7 @@
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
     QAbstractItemView,
+    QComboBox,
     QHBoxLayout,
     QHeaderView,
     QLineEdit,
@@ -31,14 +32,21 @@ class UserAdminDialog(TaskDialog):
         self.rows = []
         self.offset = 0
         self.keyword = ""
-        self.setWindowTitle("校园寻物通 · 账号管理")
+        self.setWindowTitle("校园寻物通 · 账号权限管理")
         self.resize(720, 508)
         layout = QVBoxLayout(self)
         layout.setContentsMargins(XL, XL, XL, XL)
         layout.setSpacing(MD)
         head = QHBoxLayout()
-        head.addWidget(label("账号管理", "heading"))
+        head.addWidget(label("账号权限管理", "heading"))
         head.addStretch()
+        self.role_filter = QComboBox()
+        self.role_filter.setAccessibleName("按角色筛选")
+        self.role_filter.addItem("全部角色", None)
+        self.role_filter.addItem("管理员", UserRole.ADMIN.value)
+        self.role_filter.addItem("普通用户", UserRole.USER.value)
+        self.role_filter.currentIndexChanged.connect(self._search)
+        head.addWidget(self.role_filter)
         self.search = QLineEdit()
         self.search.setAccessibleName("搜索用户名或昵称")
         self.search.setPlaceholderText("用户名或昵称")
@@ -49,11 +57,10 @@ class UserAdminDialog(TaskDialog):
         query.clicked.connect(self._search)
         head.addWidget(query)
         layout.addLayout(head)
-        layout.addWidget(
-            label("普通用户可以发布和查询，管理员还可以更改角色、停用或恢复账号。", "secondary")
-        )
+        self.access = label("", "secondary", wrap=True)
+        layout.addWidget(self.access)
         self.table = QTableWidget(0, 4)
-        self.table.setAccessibleName("账号管理列表")
+        self.table.setAccessibleName("账号权限管理列表")
         self.table.setHorizontalHeaderLabels(["用户名", "昵称", "角色", "状态"])
         self.table.verticalHeader().hide()
         self.table.verticalHeader().setDefaultSectionSize(46)
@@ -102,11 +109,14 @@ class UserAdminDialog(TaskDialog):
 
     def refresh(self, offset: int, *, select_id=None, message=""):
         keyword = self.keyword
+        selected_role = self.role_filter.currentData()
+        role = UserRole(selected_role) if selected_role else None
         auth, admin = self.accounts.auth, self.accounts.admin
         self.start_task(
             "正在读取账号…",
             lambda: admin.list_users(
-                auth.current_user(), keyword=keyword, limit=self.PAGE_SIZE + 1, offset=offset
+                auth.current_user(), keyword=keyword, role=role,
+                limit=self.PAGE_SIZE + 1, offset=offset,
             ),
             lambda rows: self._populate(rows, offset, select_id, message),
         )
@@ -150,6 +160,14 @@ class UserAdminDialog(TaskDialog):
     def _selection(self):
         target = self._target()
         allowed = target is not None and target.id != self.user.id
+        if not target:
+            self.access.setText("选择账号查看权限。")
+        elif not target.is_active:
+            self.access.setText("该账号已停用，恢复后可以使用原有角色的权限。")
+        elif target.is_admin():
+            self.access.setText("管理员可配置云端 API、管理账号与记录、处理申诉及备份恢复。")
+        else:
+            self.access.setText("普通用户可发布、查询、管理本人的记录及处理相关认领。")
         self.toggle.setEnabled(allowed)
         self.change_role.setEnabled(allowed)
         if target:

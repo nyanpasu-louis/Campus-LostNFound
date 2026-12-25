@@ -35,7 +35,7 @@ class FeatureExtractor(Protocol):
 
 
 class ImageFeatureExtractor:
-    """图片特征提取器骨架。"""
+    """调用 Chinese-CLIP 提取图片向量，并复用本地特征缓存。"""
 
     def __init__(
         self,
@@ -120,7 +120,7 @@ class ImageFeatureExtractor:
 
 
 class TextFeatureExtractor:
-    """中文文本特征提取器骨架。"""
+    """调用 Chinese-CLIP 提取中文描述向量。"""
 
     def __init__(self, model_manager: ChineseClipModelManager) -> None:
         self._model_manager = model_manager

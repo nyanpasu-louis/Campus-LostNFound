@@ -8,19 +8,22 @@ from __future__ import annotations
 
 from dataclasses import replace
 from pathlib import Path
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING
 
+from app.core.config import AppConfig, LLMConfig
 from app.core.exceptions import (
     NotFoundError,
     PermissionDeniedError,
     StorageError,
     ValidationError,
 )
+from app.integrations.llm_client import LLMRequest
 from app.models.operation_log import OperationLog
 from app.models.user import User, UserRole
 from app.services.permission_service import Action, PermissionService
 from app.services.support import record_operation
 from app.storage.backup import create_backup, default_backup_name, restore_backup
+from app.storage.llm_settings import prepare_llm, read_desktop_llm, write_desktop_llm
 from app.storage.validation_archive import ARCHIVE_USERNAME, VALIDATION_USERNAME
 
 _SYSTEM_ACCOUNT_USERNAMES = (ARCHIVE_USERNAME, VALIDATION_USERNAME)
@@ -64,6 +67,7 @@ class AdminService:
         actor: User,
         *,
         keyword: str | None = None,
+        role: UserRole | None = None,
         limit: int = 50,
         offset: int = 0,
     ) -> list[User]:
@@ -72,6 +76,7 @@ class AdminService:
             raise ValidationError("无效的分页参数")
         return self._users.list_all(
             keyword=keyword,
+            role=role,
             limit=limit,
             offset=offset,
             exclude_usernames=_SYSTEM_ACCOUNT_USERNAMES,
@@ -83,6 +88,8 @@ class AdminService:
         target = self._users.get_by_id(user_id)
         if target is None:
             raise NotFoundError("账号不存在")
+        if target.username in _SYSTEM_ACCOUNT_USERNAMES:
+            raise PermissionDeniedError("不能修改系统内部账号")
         return target
 
     def set_user_active(self, actor: User, user_id: int, *, active: bool) -> User:
@@ -116,6 +123,35 @@ class AdminService:
             detail={"role": role.value, "username": target.username},
         )
         return updated
+
+    def llm_settings(self, actor: User, config: AppConfig) -> tuple[LLMConfig, bool, bool]:
+        self._require_current(actor, Action.CONFIGURE_LLM)
+        profile = read_desktop_llm(config)
+        return profile.settings, bool(profile.key), profile.unreadable
+
+    def save_llm_settings(
+        self, actor: User, config: AppConfig, settings: LLMConfig, key: str, *, clear: bool = False
+    ) -> None:
+        manager = self._require_current(actor, Action.CONFIGURE_LLM)
+        profile = prepare_llm(config, settings, key, clear=clear)
+        write_desktop_llm(config, profile)
+        record_operation(
+            self._logs,
+            action="admin.configure_llm",
+            actor_id=manager.id,
+            target_type="llm",
+            detail={"enabled": settings.enabled},
+        )
+
+    def test_llm_connection(
+        self, actor: User, config: AppConfig, settings: LLMConfig, key: str
+    ) -> None:
+        self._require_current(actor, Action.CONFIGURE_LLM)
+        probe = replace(
+            settings, enabled=True, max_retries=0, timeout_seconds=min(15, settings.timeout_seconds)
+        )
+        profile = prepare_llm(config, probe, key, clear=False)
+        profile.client().complete(LLMRequest(prompt="请只回复 OK", max_tokens=16))
 
     def list_operation_logs(self, actor: User, *, limit: int = 100) -> list[OperationLog]:
         """查看最近的操作日志。"""
@@ -163,19 +199,6 @@ class AdminService:
                 "auto_backup": None if auto_backup is None else str(auto_backup),
             },
         )
-
-    def export_records(
-        self,
-        actor: User,
-        *,
-        destination: Path,
-        redact_personal_data: bool = True,
-    ) -> dict[str, Any]:
-        """导出业务记录。
-
-        TODO(成员5)：默认脱敏导出；导出文件写入 ``exports_dir``，不得包含密码哈希。
-        """
-        raise NotImplementedError("TODO(成员5)：实现记录导出")
 
     def _resolve_backup_destination(self, destination: Path) -> Path:
         """把“目录或文件”统一转换为最终备份文件路径。"""

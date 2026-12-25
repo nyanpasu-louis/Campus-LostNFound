@@ -9,11 +9,13 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
+from dataclasses import replace
 from datetime import datetime
 from pathlib import Path
 from typing import TYPE_CHECKING
 
 from app.core.exceptions import ClaimStateError, ConflictError, NotFoundError, ValidationError
+from app.models.description import StructuredDescription
 from app.models.found_item import FoundItem, FoundItemStatus
 from app.models.user import User
 from app.services.permission_service import Action, PermissionService
@@ -47,6 +49,7 @@ class FoundItemService:
         *,
         title: str,
         raw_description: str,
+        structured_description: StructuredDescription | None = None,
         category: str | None = None,
         location: str | None = None,
         found_at: datetime | None = None,
@@ -61,6 +64,7 @@ class FoundItemService:
             finder_id=finder_id,
             title=title,
             raw_description=raw_description,
+            structured_description=structured_description,
             category=category,
             location=location,
             found_at=found_at,
@@ -112,6 +116,58 @@ class FoundItemService:
             limit=limit,
         )
 
+    def update(
+        self,
+        actor: User,
+        item_id: int,
+        *,
+        title: str,
+        raw_description: str,
+        location: str | None,
+        category: str | None,
+        found_at: datetime | None,
+        image_paths: Sequence[str] | None = None,
+        structured_description: StructuredDescription | None = None,
+        expected_updated_at: datetime | None = None,
+    ) -> FoundItem:
+        item = self.get(actor, item_id)
+        self._permissions.require_owner_or_admin(actor, item.finder_id)
+        if expected_updated_at is not None and item.updated_at != expected_updated_at:
+            raise ConflictError("记录已变化，请重新打开。")
+        updated = replace(
+            item,
+            title=title,
+            raw_description=raw_description,
+            location=location,
+            category=category,
+            found_at=found_at,
+            image_paths=item.image_paths
+            if image_paths is None
+            else self._normalize_image_paths(image_paths),
+            structured_description=structured_description,
+        )
+        self._repository.change(updated)
+        record_operation(
+            self._logs,
+            action="found_item.update",
+            actor_id=ensure_actor_id(actor),
+            target_type="found_item",
+            target_id=item_id,
+        )
+        return updated
+
+    def delete(self, actor: User, item_id: int) -> None:
+        item = self.get(actor, item_id)
+        self._permissions.require_owner_or_admin(actor, item.finder_id)
+        self._repository.change(item, delete=True)
+        record_operation(
+            self._logs,
+            action="found_item.delete",
+            actor_id=ensure_actor_id(actor),
+            target_type="found_item",
+            target_id=item_id,
+        )
+
     def close(self, actor: User, item_id: int) -> FoundItem:
         """关闭本人发布的招领信息（例如物主已私下认领）。"""
         item = self._repository.get_by_id(item_id)
@@ -159,7 +215,6 @@ class FoundItemService:
                 raise ValidationError("图片路径必须是非空字符串")
             path = raw_path.strip()
             self._image_storage.absolute_path(path)
-            # 统一使用 POSIX 风格相对路径入库，避免 Windows / Linux 分隔符差异。
             normalized.append(Path(path).as_posix())
         return tuple(normalized)
 

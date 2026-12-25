@@ -64,6 +64,13 @@ class LostItem:
         self.created_at = ensure_utc(self.created_at)
         self.updated_at = ensure_utc(self.updated_at)
 
+    @property
+    def description(self) -> str:
+        fields = self.structured_description
+        if fields and not fields.requires_user_confirmation and fields.normalized_description:
+            return fields.normalized_description
+        return self.raw_description
+
     def touch(self) -> None:
         self.updated_at = utc_now()
 

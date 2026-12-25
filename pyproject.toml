@@ -15,12 +15,10 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-# Chinese-CLIP 相关依赖；PyTorch 需按平台单独安装，见 docs/CROSS_PLATFORM_GUIDE.md
+# Chinese-CLIP 推理依赖；CPU PyTorch 安装方式见项目 README。
 ai = [
     "cn-clip>=1.6",
 ]
-# 两套 UI 方案互斥，按最终选择只安装其中一组
-streamlit = ["streamlit>=1.35"]
 pyside6 = ["PySide6>=6.8.3,<6.9"]
 training = [
     "openpyxl>=3.1",

@@ -37,7 +37,6 @@ CHEVRON = PROJECT_ROOT / "app" / "ui" / "icons" / "chevron-down.svg"
 
 class FluentStyle(QProxyStyle):
     def drawPrimitive(self, element, option, painter, widget=None):
-        # The stylesheet supplies rounded borders and input underlines.
         if element == QStyle.PrimitiveElement.PE_FrameFocusRect and widget and (
             widget.inherits("QAbstractButton") or widget.inherits("QComboBox")
             or widget.inherits("QAbstractSpinBox") or widget.objectName() in {
@@ -117,7 +116,7 @@ class FluentTheme:
                 window.refresh_backdrop()
 
 
-# Compatibility for callers using the previous public theme name.
+# 保留旧主题名，兼容已有调用。
 PaperTheme = FluentTheme
 
 
@@ -185,10 +184,6 @@ QPushButton#accountButton:focus {{ border-color: {accent}; }}
 QPushButton#accountButton:disabled {{ color: {disabled}; }}
 QPushButton[role="link"], QToolButton[compact="true"] {{
     background: transparent; border-color: transparent; color: {accent};
-}}
-QPushButton[role="demo"] {{
-    text-align: left; padding: 10px 14px; border: 1px solid {stroke}; background: {card};
-    border-radius: 6px;
 }}
 QPushButton[role="danger"] {{ color: {error}; }}
 QToolButton[compact="true"] {{ padding: 6px; min-width: 20px; }}

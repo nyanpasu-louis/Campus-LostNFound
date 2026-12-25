@@ -30,6 +30,7 @@ class Action(StrEnum):
     COMPLETE_HANDOVER = "complete_handover"
     VIEW_ADMIN_DASHBOARD = "view_admin_dashboard"
     MANAGE_USERS = "manage_users"
+    CONFIGURE_LLM = "configure_llm"
     VIEW_OPERATION_LOGS = "view_operation_logs"
     EXPORT_DATA = "export_data"
     BACKUP_DATABASE = "backup_database"

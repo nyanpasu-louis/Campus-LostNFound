@@ -5,13 +5,15 @@ from __future__ import annotations
 from collections.abc import Callable
 from functools import partial
 
-from PySide6.QtCore import QSize, Qt, QThread, Signal
+from PySide6.QtCore import Qt, QThread, Signal
 from PySide6.QtGui import QPainter
 from PySide6.QtWidgets import (
+    QDialog,
     QFrame,
     QHBoxLayout,
     QLabel,
     QLineEdit,
+    QPlainTextEdit,
     QProgressBar,
     QPushButton,
     QVBoxLayout,
@@ -22,7 +24,7 @@ from app.core.exceptions import AppError, ValidationError
 from app.core.logger import get_logger
 from app.core.validators import validate_display_name, validate_password, validate_username
 from app.models.user import User
-from app.services.accounts import DEMO_ADMIN, DEMO_FINDER, DEMO_PASSWORD, DEMO_USER, Accounts
+from app.services.accounts import Accounts
 from app.ui.common.artwork import BrandMark
 from app.ui.common.backdrop import FluentDialog
 from app.ui.common.icons import icon
@@ -151,14 +153,12 @@ class AccountDialog(TaskDialog):
         self,
         accounts: Accounts,
         *,
-        demo: bool = False,
         user: User | None = None,
         load_workspace: Callable | None = None,
         parent=None,
     ):
         super().__init__(parent)
         self.accounts = accounts
-        self.demo = demo
         self.user = user
         self.load_workspace = load_workspace
         self.setWindowTitle("校园寻物通 · 账号")
@@ -222,6 +222,23 @@ class AccountDialog(TaskDialog):
             self.set_mode("login")
             self.resize(788, 572)
 
+    def add_startup_log(self, text: str) -> None:
+        dialog = QDialog(self)
+        dialog.setWindowTitle("启动日志")
+        dialog.resize(720, 440)
+        view = QPlainTextEdit(dialog)
+        view.setReadOnly(True)
+        view.setPlainText(text)
+        view.verticalScrollBar().setValue(view.verticalScrollBar().maximum())
+        QVBoxLayout(dialog).addWidget(view)
+        button = QPushButton("启动日志")
+        button.setProperty("role", "link")
+        button.setAutoDefault(False)
+        button.clicked.connect(dialog.exec)
+        layout = self.switch.parentWidget().layout()
+        layout.insertWidget(layout.indexOf(self.switch) + 1, button)
+        button.show()
+
     def _aside(self) -> QFrame:
         aside = QFrame()
         aside.setObjectName("accountAside")
@@ -236,49 +253,23 @@ class AccountDialog(TaskDialog):
         box.addWidget(label("校园寻物通", "title"), 0, center)
         box.addWidget(label("Campus Lost & Found", "imprint"), 0, center)
         box.addSpacing(XXL)
-        if self.demo:
-            box.addWidget(label("演示模式", "badge"), 0, center)
+        for symbol, title, detail in (
+            ("search", "失物查询", "用描述或照片查找拾得记录"),
+            ("plus", "拾得登记", "发布照片、拾得时间和地点"),
+        ):
+            row = QHBoxLayout()
+            row.setSpacing(MD)
+            row.addWidget(FeatureIcon(symbol))
+            text = QVBoxLayout()
+            text.setSpacing(2)
+            text.addWidget(label(title, "section"))
+            text.addWidget(label(detail, "secondary"))
+            row.addLayout(text)
+            box.addLayout(row)
             box.addSpacing(SM)
-            box.addWidget(label("选择角色填入登录信息", "secondary"), 0, center)
-            for name, username in (
-                ("普通用户", DEMO_USER),
-                ("拾得者", DEMO_FINDER),
-                ("管理员", DEMO_ADMIN),
-            ):
-                symbol = "shield" if username == DEMO_ADMIN else "user"
-                button = QPushButton(icon(symbol), f"  {name}   ·   {username}")
-                button.setIconSize(QSize(18, 18))
-                button.setProperty("role", "demo")
-                button.setAutoDefault(False)
-                button.clicked.connect(partial(self._fill, username))
-                box.addWidget(button)
-            box.addWidget(label(f"初始密码    {DEMO_PASSWORD}", "secondary"), 0, center)
-        else:
-            for symbol, title, detail in (
-                ("search", "失物查询", "用描述或照片查找拾得记录"),
-                ("plus", "拾得登记", "发布照片、拾得时间和地点"),
-            ):
-                row = QHBoxLayout()
-                row.setSpacing(MD)
-                row.addWidget(FeatureIcon(symbol))
-                text = QVBoxLayout()
-                text.setSpacing(2)
-                text.addWidget(label(title, "section"))
-                text.addWidget(label(detail, "secondary"))
-                row.addLayout(text)
-                box.addLayout(row)
-                box.addSpacing(SM)
-            footer = "账号和拾得档案保存在本机。"
         box.addStretch()
-        if not self.demo:
-            box.addWidget(label(footer, "secondary"), 0, center)
+        box.addWidget(label("账号和拾得档案保存在本机。", "secondary"), 0, center)
         return aside
-
-    def _fill(self, username: str) -> None:
-        self.set_mode("login")
-        self.fields["username"].setText(username)
-        self.fields["password"].setText(DEMO_PASSWORD)
-        self.submit.setFocus()
 
     def _switch(self) -> None:
         if self.mode == "change":
@@ -291,7 +282,6 @@ class AccountDialog(TaskDialog):
         title, subtitle, submit, switch = {
             "login": ("账号登录", "登录后进入寻物工作台", "登录", "注册新账号"),
             "register": ("注册账号", "新账号的角色为普通用户", "注册", "返回登录"),
-            "setup": ("创建本机管理员", "首次使用，请设置管理账号", "创建管理员", ""),
             "change": ("修改密码", "保存后请使用新密码重新登录", "保存新密码", "取消"),
         }[mode]
         self.heading.setText(title)
@@ -301,7 +291,7 @@ class AccountDialog(TaskDialog):
         self.switch.setVisible(bool(switch))
         visible = {
             "username": mode != "change",
-            "display_name": mode in ("setup", "register"),
+            "display_name": mode == "register",
             "current_password": mode == "change",
             "password": True,
             "confirm": mode != "login",
@@ -351,7 +341,7 @@ class AccountDialog(TaskDialog):
         try:
             if mode != "change":
                 validate_username(data["username"])
-            if mode in ("register", "setup"):
+            if mode == "register":
                 validate_display_name(data["display_name"])
             if mode == "change":
                 try:
@@ -391,10 +381,9 @@ class AccountDialog(TaskDialog):
                 lambda _: self.accept(),
             )
         else:
-            create = auth.setup_admin if mode == "setup" else auth.register
             self.start_task(
                 "正在创建账号…",
-                partial(create, **creds, display_name=data["display_name"]),
+                partial(auth.register, **creds, display_name=data["display_name"]),
                 self._registered,
             )
 

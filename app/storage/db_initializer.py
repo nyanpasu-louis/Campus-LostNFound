@@ -196,6 +196,10 @@ def initialize_database(database: Database) -> None:
             for statement in SCHEMA_STATEMENTS:
                 connection.execute(statement)
             # schema 1 -> 2：为原型档案保留展示编号（如 OBJ001 / NEW-XXXX）。
+            for table in ("lost_items", "found_items"):
+                fields = connection.execute(f"PRAGMA table_info({table})").fetchall()
+                if not any(field["name"] == "deleted_at" for field in fields):
+                    connection.execute(f"ALTER TABLE {table} ADD COLUMN deleted_at TEXT")
             columns = {
                 row["name"] for row in connection.execute("PRAGMA table_info(found_items)")
             }

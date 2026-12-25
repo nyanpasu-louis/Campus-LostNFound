@@ -7,7 +7,7 @@ from collections.abc import Sequence
 from dataclasses import replace
 
 from app.core.exceptions import ConflictError, StorageError
-from app.models.user import User
+from app.models.user import User, UserRole
 from app.storage.database import Database
 from app.utils.time_utils import parse_iso, to_iso, utc_now
 
@@ -103,6 +103,7 @@ class UserRepository:
         limit: int = 100,
         offset: int = 0,
         keyword: str | None = None,
+        role: UserRole | None = None,
         exclude_usernames: Sequence[str] = (),
     ) -> list[User]:
         term = (keyword or "").strip()
@@ -111,6 +112,9 @@ class UserRepository:
             "(instr(lower(username), lower(?)) OR instr(lower(display_name), lower(?)))"
         )
         parameters: list[object] = [term, term]
+        if role is not None:
+            sql += " AND role=?"
+            parameters.append(role)
         if exclude_usernames:
             placeholders = ", ".join("?" for _ in exclude_usernames)
             sql += f" AND username NOT IN ({placeholders})"

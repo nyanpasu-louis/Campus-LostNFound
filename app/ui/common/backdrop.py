@@ -41,7 +41,7 @@ class Backdrop:
         self.mica_active = False
         self._native_backdrop = _supports_mica()
         if self._native_backdrop:
-            # Request an alpha channel before Qt creates the HWND.
+            # Qt 创建原生窗口前就要申请透明通道。
             self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
 
     def refresh_backdrop(self):

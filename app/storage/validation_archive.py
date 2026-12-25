@@ -1,6 +1,6 @@
-"""原型拾得档案与统一仓储之间的导入/迁移工具。
+"""拾得样例数据和旧档案的导入工具。
 
-成员四负责把早期工作台的“本机拾得档案”接入统一的 ``found_items`` 表：
+本模块负责将照片、描述和展示编号整理到统一的 ``found_items`` 表：
 
 - 为没有真实发布者的历史记录准备一个不可登录的档案用户；
 - 把图片复制到统一 ``ImageStorage`` 目录，数据库只保存相对路径；
@@ -26,8 +26,6 @@ ARCHIVE_USERNAME = "archive_owner"
 ARCHIVE_DISPLAY_NAME = "历史拾得档案"
 VALIDATION_USERNAME = "validation_owner"
 VALIDATION_DISPLAY_NAME = "模拟失主"
-DEMO_FINDER_USERNAME = "finder"
-DEMO_FINDER_DISPLAY_NAME = "演示拾得者"
 
 
 def _ensure_locked_user(
@@ -71,16 +69,6 @@ def ensure_validation_user(users: UserRepository) -> User:
     )
 
 
-def ensure_demo_finder_user(users: UserRepository) -> User:
-    """返回演示数据的拾得者账号；正式演示账号由 Accounts.seed_demo 创建。"""
-    return _ensure_locked_user(
-        users,
-        username=DEMO_FINDER_USERNAME,
-        display_name=DEMO_FINDER_DISPLAY_NAME,
-        active=True,
-    )
-
-
 def seed_found_items_from_manifest(
     items: list[dict[str, Any]],
     *,
@@ -95,7 +83,7 @@ def seed_found_items_from_manifest(
     imported = 0
     for item in items:
         display_id = str(item.get("id") or "").strip() or None
-        if display_id is not None and found_repository.get_by_display_id(display_id) is not None:
+        if display_id is not None and found_repository.display_id_taken(display_id):
             continue
         source = Path(str(item["found_image_path"])).expanduser()
         relative_image = image_storage.save_image(source, owner_id=finder_user_id)
@@ -146,7 +134,7 @@ def migrate_local_validation_store(
     records = legacy_store.list_records()
     imported = 0
     for record in records:
-        if found_repository.get_by_display_id(record.display_id) is not None:
+        if found_repository.display_id_taken(record.display_id):
             continue
         finder_id = archive_user_id
         if record.finder_id is not None and users.get_by_id(int(record.finder_id)) is not None:
@@ -171,12 +159,9 @@ def migrate_local_validation_store(
 __all__ = [
     "ARCHIVE_DISPLAY_NAME",
     "ARCHIVE_USERNAME",
-    "DEMO_FINDER_DISPLAY_NAME",
-    "DEMO_FINDER_USERNAME",
     "VALIDATION_DISPLAY_NAME",
     "VALIDATION_USERNAME",
     "ensure_archive_user",
-    "ensure_demo_finder_user",
     "ensure_validation_user",
     "migrate_local_validation_store",
     "seed_found_items_from_manifest",
