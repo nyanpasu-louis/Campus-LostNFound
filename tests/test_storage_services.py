@@ -18,16 +18,18 @@ from app.core.exceptions import (
     NotFoundError,
     PermissionDeniedError,
     StorageError,
+    ValidationError,
 )
-from app.models.claim import ClaimStatus
+from app.models.claim import AppealStatus, ClaimStatus
 from app.models.description import DescriptionSource, StructuredDescription
-from app.models.found_item import FoundItemStatus
+from app.models.found_item import FoundItem, FoundItemStatus
 from app.models.lost_item import LostItem, LostItemStatus
 from app.models.user import User, UserRole
 from app.services.admin_service import AdminService
 from app.services.claim_service import ClaimService
 from app.services.found_item_service import FoundItemService
 from app.services.lost_item_service import LostItemService
+from app.services.notification_service import NotificationService
 from app.services.permission_service import PermissionService
 from app.storage.backup import validate_backup
 from app.storage.database import Database
@@ -37,6 +39,7 @@ from app.storage.repositories.claim_repository import ClaimRepository
 from app.storage.repositories.found_repository import FoundItemRepository
 from app.storage.repositories.log_repository import LogRepository
 from app.storage.repositories.lost_repository import LostItemRepository
+from app.storage.repositories.notification_repository import NotificationRepository
 from app.storage.repositories.user_repository import UserRepository
 
 #: 1x1 透明 PNG，用于验证图片保存流程。
@@ -53,6 +56,7 @@ def _build_services(tmp_path: Path, database: Database) -> SimpleNamespace:
     lost_repository = LostItemRepository(database)
     found_repository = FoundItemRepository(database)
     claim_repository = ClaimRepository(database)
+    notification_repository = NotificationRepository(database)
     images = ImageStorage(tmp_path / "images", allowed_formats=("png",))
     images.ensure_layout()
 
@@ -75,10 +79,17 @@ def _build_services(tmp_path: Path, database: Database) -> SimpleNamespace:
             claim_repository,
             lost_repository,
             found_repository,
+            users=users,
             permissions=permissions,
             database=database,
             logs=logs,
+            notifications=notification_repository,
         ),
+        notifications=NotificationService(
+            notification_repository,
+            permissions=permissions,
+        ),
+        notification_repository=notification_repository,
         admin=AdminService(users, logs, database, permissions=permissions),
         images=images,
         database=database,
@@ -256,6 +267,25 @@ def test_claim_approve_and_complete_flow(services: SimpleNamespace) -> None:
     assert expected <= actions
 
 
+def test_user_cannot_claim_own_found_record(services: SimpleNamespace) -> None:
+    alice = _make_user(services, "alice")
+    lost = services.lost.publish(
+        alice,
+        title="丢失黑色耳机",
+        raw_description="黑色入耳式耳机，充电盒有贴纸",
+    )
+    found = services.found.publish(
+        alice,
+        title="捡到黑色耳机",
+        raw_description="教学楼捡到黑色耳机和充电盒",
+    )
+
+    with pytest.raises(PermissionDeniedError, match="不能认领自己发布"):
+        services.claims.submit(alice, lost_item_id=lost.id, found_item_id=found.id)
+    assert services.lost_repository.get_by_id(lost.id).status == LostItemStatus.OPEN
+    assert services.found_repository.get_by_id(found.id).status == FoundItemStatus.AVAILABLE
+
+
 def test_claim_reject_and_cancel(services: SimpleNamespace) -> None:
     alice = _make_user(services, "alice")
     bob = _make_user(services, "bobby")
@@ -288,6 +318,118 @@ def test_claim_reject_and_cancel(services: SimpleNamespace) -> None:
         services.claims.cancel(alice, second.id)
 
 
+def test_claim_lifecycle_creates_private_notifications(services: SimpleNamespace) -> None:
+    alice = _make_user(services, "alice")
+    bob = _make_user(services, "bobby")
+    lost = services.lost.publish(alice, title="丢失水杯", raw_description="蓝色保温杯")
+    found = services.found.publish(bob, title="蓝色保温杯", raw_description="蓝色杯身，黑盖")
+
+    claim = services.claims.submit(alice, lost_item_id=lost.id, found_item_id=found.id)
+    assert services.notifications.count_unread(bob) == 1
+    assert services.notifications.count_unread(alice) == 0
+    finder_message = services.notifications.list_for_user(bob)[0]
+    assert finder_message.title == "收到新的认领申请"
+    assert "丢失水杯" in finder_message.message or "蓝色保温杯" in finder_message.message
+
+    approved = services.claims.review(bob, claim.id, approved=True, note="杯盖细节一致")
+    assert approved.status == ClaimStatus.APPROVED
+    assert services.notifications.count_unread(alice) == 1
+    assert services.notifications.list_for_user(alice)[0].title == "认领申请已同意"
+
+    completed = services.claims.complete_handover(bob, claim.id)
+    assert completed.status == ClaimStatus.COMPLETED
+    assert services.notifications.count_unread(alice) == 2
+    assert services.notifications.list_for_user(alice)[0].title == "物品交还已确认"
+
+    message = services.notifications.list_for_user(alice)[0]
+    assert message.id is not None
+    assert services.notifications.mark_read(alice, message.id)
+    assert services.notifications.count_unread(alice) == 1
+    assert services.notifications.mark_all_read(alice) == 1
+    assert services.notifications.count_unread(alice) == 0
+    assert services.notifications.count_unread(bob) == 1
+
+
+def test_claim_appeal_notifies_admin_and_claimant(services: SimpleNamespace) -> None:
+    alice = _make_user(services, "alice")
+    bob = _make_user(services, "bobby")
+    admin = _make_user(services, "admin01", role=UserRole.ADMIN)
+    lost = services.lost.publish(alice, title="丢失耳机", raw_description="白色无线耳机")
+    found = services.found.publish(bob, title="无线耳机", raw_description="白色耳机盒")
+    claim = services.claims.submit(alice, lost_item_id=lost.id, found_item_id=found.id)
+    services.claims.review(bob, claim.id, approved=False, note="请补充耳机盒细节")
+
+    services.claims.request_admin_review(alice, claim.id, message="盒内左耳有一个蓝色贴纸")
+    assert services.notifications.count_unread(admin) == 1
+    assert services.notifications.list_for_user(admin)[0].title == "收到认领复核申请"
+
+    services.claims.resolve_appeal(admin, claim.id, approved=False, note="说明不足")
+    assert services.notifications.count_unread(alice) == 2
+    assert services.notifications.list_for_user(alice)[0].title == "管理员复核已完成"
+
+
+def test_rejected_claim_can_be_appealed_to_admin(services: SimpleNamespace) -> None:
+    alice = _make_user(services, "alice")
+    bob = _make_user(services, "bobby")
+    admin = _make_user(services, "admin01", role=UserRole.ADMIN)
+    lost = services.lost.publish(
+        alice,
+        title="丢失学生卡套",
+        raw_description="透明卡套，背面贴了蓝色星星",
+    )
+    found = services.found.publish(
+        bob,
+        title="捡到透明卡套",
+        raw_description="教学楼找到透明卡套，背面有蓝色贴纸",
+    )
+    claim = services.claims.submit(alice, lost_item_id=lost.id, found_item_id=found.id)
+    rejected = services.claims.review(bob, claim.id, approved=False, note="需要再核对卡套细节")
+    assert rejected.status == ClaimStatus.REJECTED
+
+    appealed = services.claims.request_admin_review(
+        alice,
+        claim.id,
+        message="我可以描述贴纸的位置和卡套内的卡片信息。",
+    )
+    assert appealed.appeal_status == AppealStatus.PENDING
+    assert services.claims.list_pending_appeals(admin)[0].id == claim.id
+    assert services.lost_repository.get_by_id(lost.id).status == LostItemStatus.CLAIM_PENDING
+
+    with pytest.raises(PermissionDeniedError):
+        services.claims.resolve_appeal(bob, claim.id, approved=True)
+
+    resolved = services.claims.resolve_appeal(
+        admin,
+        claim.id,
+        approved=True,
+        note="补充核验信息与候选记录相符",
+    )
+    assert resolved.status == ClaimStatus.APPROVED
+    assert resolved.appeal_status == AppealStatus.APPROVED
+    assert resolved.reviewed_by == admin.id
+    assert resolved.reviewed_at is not None
+    assert resolved.appeal_reviewed_by == admin.id
+    assert services.found_repository.get_by_id(found.id).status == FoundItemStatus.RESERVED
+    assert services.lost_repository.get_by_id(lost.id).status == LostItemStatus.CLAIM_PENDING
+
+
+def test_appeal_requires_reason_and_admin_note_is_validated(services: SimpleNamespace) -> None:
+    alice = _make_user(services, "alice")
+    bob = _make_user(services, "bobby")
+    admin = _make_user(services, "admin01", role=UserRole.ADMIN)
+    lost = services.lost.publish(alice, title="丢失鼠标", raw_description="无线鼠标")
+    found = services.found.publish(bob, title="捡到鼠标", raw_description="教室捡到无线鼠标")
+    claim = services.claims.submit(alice, lost_item_id=lost.id, found_item_id=found.id)
+    services.claims.review(bob, claim.id, approved=False)
+
+    with pytest.raises(ValidationError):
+        services.claims.request_admin_review(alice, claim.id, message="   ")
+
+    services.claims.request_admin_review(alice, claim.id, message="可以提供购买凭证")
+    with pytest.raises(ValidationError):
+        services.claims.resolve_appeal(admin, claim.id, approved=False, note="x" * 501)
+
+
 def test_claim_submit_requires_lost_item_owner(services: SimpleNamespace) -> None:
     alice = _make_user(services, "alice")
     bob = _make_user(services, "bobby")
@@ -305,6 +447,71 @@ def test_claim_submit_requires_lost_item_owner(services: SimpleNamespace) -> Non
 
     with pytest.raises(PermissionDeniedError):
         services.claims.submit(bob, lost_item_id=lost.id, found_item_id=found.id)
+
+
+def test_claim_cannot_be_submitted_to_locked_archive_owner(services: SimpleNamespace) -> None:
+    alice = _make_user(services, "alice")
+    archive_owner = _make_user(services, "archive_owner", role=UserRole.USER)
+    archive_owner.is_active = False
+    services.users.update(archive_owner)
+    lost = services.lost.publish(
+        alice,
+        title="丢失校园卡",
+        raw_description="蓝色卡套，背面有贴纸",
+    )
+    found = services.found_repository.add(
+        FoundItem(
+            finder_id=archive_owner.id,
+            title="静态演示校园卡",
+            raw_description="蓝色卡套校园卡",
+        )
+    )
+
+    with pytest.raises(ClaimStateError, match="有效拾得者"):
+        services.claims.submit(alice, lost_item_id=lost.id, found_item_id=found.id)
+
+
+def test_admin_can_list_all_lost_queries_and_claims(services: SimpleNamespace) -> None:
+    alice = _make_user(services, "alice")
+    carol = _make_user(services, "carol")
+    bob = _make_user(services, "bobby")
+    admin = _make_user(services, "admin01", role=UserRole.ADMIN)
+    lost_alice = services.lost.publish(
+        alice,
+        title="丢失耳机",
+        raw_description="白色耳机盒",
+    )
+    lost_carol = services.lost.publish(
+        carol,
+        title="丢失书本",
+        raw_description="蓝色封面的书",
+    )
+    found_one = services.found.publish(bob, title="捡到耳机", raw_description="白色耳机盒")
+    found_two = services.found.publish(bob, title="捡到书", raw_description="蓝色封面书")
+    first = services.claims.submit(
+        alice,
+        lost_item_id=lost_alice.id,
+        found_item_id=found_one.id,
+    )
+    second = services.claims.submit(
+        carol,
+        lost_item_id=lost_carol.id,
+        found_item_id=found_two.id,
+    )
+
+    with pytest.raises(PermissionDeniedError):
+        services.lost.list_all(alice)
+    with pytest.raises(PermissionDeniedError):
+        services.claims.list_all(alice)
+
+    assert {item.id for item in services.lost.list_all(admin)} >= {
+        lost_alice.id,
+        lost_carol.id,
+    }
+    assert {claim.id for claim in services.claims.list_all(admin)} >= {
+        first.id,
+        second.id,
+    }
 
 
 def test_claim_submit_rolls_back_when_status_update_fails(
@@ -524,6 +731,9 @@ def test_found_close_blocked_by_pending_claim(services: SimpleNamespace) -> None
         raw_description="操场捡到黑色手环",
     )
     claim = services.claims.submit(alice, lost_item_id=lost.id, found_item_id=found.id)
+
+    with pytest.raises(PermissionDeniedError, match="只能操作自己发布的记录"):
+        services.found.close(alice, found.id)
 
     with pytest.raises(ClaimStateError):
         services.found.close(bob, found.id)

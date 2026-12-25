@@ -119,6 +119,10 @@ class LostItemRepository:
         )
         return [_row_to_item(row) for row in rows]
 
+    def list_all(self, *, limit: int = 100) -> list[LostItem]:
+        """列出最近的失主查询记录（管理员视图使用）。"""
+        return self.search(limit=limit)
+
     def list_candidates(
         self,
         *,

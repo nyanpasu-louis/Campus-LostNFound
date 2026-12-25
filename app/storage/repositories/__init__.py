@@ -13,6 +13,7 @@ from app.storage.repositories.found_repository import FoundItemRepository
 from app.storage.repositories.log_repository import LogRepository
 from app.storage.repositories.lost_repository import LostItemRepository
 from app.storage.repositories.matching_repository import MatchingResultRepository
+from app.storage.repositories.notification_repository import NotificationRepository
 from app.storage.repositories.user_repository import UserRepository
 
 __all__ = [
@@ -21,5 +22,6 @@ __all__ = [
     "LogRepository",
     "LostItemRepository",
     "MatchingResultRepository",
+    "NotificationRepository",
     "UserRepository",
 ]

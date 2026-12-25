@@ -125,8 +125,8 @@ class MatchingService:
             limit=self._candidate_filter.candidate_limit,
         )
         result = self.find_candidates(actor, query)
-        self.save_result(actor, result)
-        return result
+        run_id = self.save_result(actor, result)
+        return replace(result, run_id=run_id)
 
     def save_result(self, actor: User, result: MatchResult) -> int:
         """持久化匹配结果并返回运行 ID。"""

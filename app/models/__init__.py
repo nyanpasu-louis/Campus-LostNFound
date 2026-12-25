@@ -17,6 +17,7 @@ from app.models.matching import (
     MatchResult,
     ScoreBreakdown,
 )
+from app.models.notification import Notification
 from app.models.operation_log import OperationLog
 from app.models.user import User, UserRole, UserSession
 
@@ -35,6 +36,7 @@ __all__ = [
     "MatchQuery",
     "MatchResult",
     "OperationLog",
+    "Notification",
     "ScoreBreakdown",
     "StructuredDescription",
     "User",

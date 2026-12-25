@@ -13,7 +13,7 @@ import sqlite3
 from app.core.exceptions import StorageError
 from app.storage.database import Database
 
-SCHEMA_VERSION = "2"
+SCHEMA_VERSION = "4"
 
 SCHEMA_STATEMENTS: tuple[str, ...] = (
     """
@@ -85,8 +85,27 @@ SCHEMA_STATEMENTS: tuple[str, ...] = (
         reviewed_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
         reviewed_at TEXT,
         completed_at TEXT,
+        appeal_status TEXT NOT NULL DEFAULT 'none'
+            CHECK (appeal_status IN ('none', 'pending', 'approved', 'rejected')),
+        appeal_message TEXT,
+        appeal_note TEXT,
+        appeal_reviewed_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+        appealed_at TEXT,
+        appeal_reviewed_at TEXT,
         created_at TEXT NOT NULL,
         updated_at TEXT NOT NULL
+    )
+    """,
+    """
+    CREATE TABLE IF NOT EXISTS notifications (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        recipient_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        related_claim_id INTEGER REFERENCES claims(id) ON DELETE SET NULL,
+        kind TEXT NOT NULL DEFAULT 'claim',
+        title TEXT NOT NULL,
+        message TEXT NOT NULL,
+        is_read INTEGER NOT NULL DEFAULT 0 CHECK (is_read IN (0, 1)),
+        created_at TEXT NOT NULL
     )
     """,
     """
@@ -96,6 +115,7 @@ SCHEMA_STATEMENTS: tuple[str, ...] = (
         model_name TEXT NOT NULL,
         model_available INTEGER NOT NULL CHECK (model_available IN (0, 1)),
         degraded INTEGER NOT NULL CHECK (degraded IN (0, 1)),
+        warnings_json TEXT NOT NULL DEFAULT '[]',
         created_at TEXT NOT NULL
     )
     """,
@@ -162,6 +182,8 @@ SCHEMA_STATEMENTS: tuple[str, ...] = (
     "CREATE INDEX IF NOT EXISTS idx_found_items_category_time ON found_items(category, found_at)",
     "CREATE INDEX IF NOT EXISTS idx_claims_status ON claims(status)",
     "CREATE INDEX IF NOT EXISTS idx_claims_claimant ON claims(claimant_id)",
+    "CREATE INDEX IF NOT EXISTS idx_notifications_inbox "
+    "ON notifications(recipient_id, is_read, created_at DESC)",
     "CREATE INDEX IF NOT EXISTS idx_matching_runs_lost ON matching_runs(lost_item_id)",
     "CREATE INDEX IF NOT EXISTS idx_operation_logs_created ON operation_logs(created_at)",
 )
@@ -183,6 +205,31 @@ def initialize_database(database: Database) -> None:
                 "CREATE UNIQUE INDEX IF NOT EXISTS idx_found_items_display_id "
                 "ON found_items(display_id) WHERE display_id IS NOT NULL"
             )
+            claim_columns = {
+                row["name"] for row in connection.execute("PRAGMA table_info(claims)")
+            }
+            claim_migrations = {
+                "appeal_status": (
+                    "TEXT NOT NULL DEFAULT 'none' "
+                    "CHECK (appeal_status IN ('none', 'pending', 'approved', 'rejected'))"
+                ),
+                "appeal_message": "TEXT",
+                "appeal_note": "TEXT",
+                "appeal_reviewed_by": "INTEGER REFERENCES users(id) ON DELETE SET NULL",
+                "appealed_at": "TEXT",
+                "appeal_reviewed_at": "TEXT",
+            }
+            for column, definition in claim_migrations.items():
+                if column not in claim_columns:
+                    connection.execute(f"ALTER TABLE claims ADD COLUMN {column} {definition}")
+            matching_run_columns = {
+                row["name"] for row in connection.execute("PRAGMA table_info(matching_runs)")
+            }
+            if "warnings_json" not in matching_run_columns:
+                connection.execute(
+                    "ALTER TABLE matching_runs ADD COLUMN warnings_json "
+                    "TEXT NOT NULL DEFAULT '[]'"
+                )
             connection.execute(
                 "INSERT INTO schema_meta(key, value) VALUES ('schema_version', ?) "
                 "ON CONFLICT(key) DO UPDATE SET value = excluded.value",

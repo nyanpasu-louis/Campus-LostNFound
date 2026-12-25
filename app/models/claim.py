@@ -31,6 +31,15 @@ class ClaimStatus(StrEnum):
     CANCELLED = "cancelled"
 
 
+class AppealStatus(StrEnum):
+    """被拾得者拒绝后的管理员复核状态。"""
+
+    NONE = "none"
+    PENDING = "pending"
+    APPROVED = "approved"
+    REJECTED = "rejected"
+
+
 @dataclass(slots=True)
 class Claim:
     """失主针对某条招领记录提交的认领申请。"""
@@ -44,6 +53,12 @@ class Claim:
     reviewed_by: int | None = None
     reviewed_at: datetime | None = None
     completed_at: datetime | None = None
+    appeal_status: AppealStatus = AppealStatus.NONE
+    appeal_message: str | None = None
+    appeal_note: str | None = None
+    appeal_reviewed_by: int | None = None
+    appealed_at: datetime | None = None
+    appeal_reviewed_at: datetime | None = None
     id: int | None = None
     created_at: datetime = field(default_factory=utc_now)
     updated_at: datetime = field(default_factory=utc_now)
@@ -64,7 +79,26 @@ class Claim:
         )
         if isinstance(self.status, str) and not isinstance(self.status, ClaimStatus):
             self.status = ClaimStatus(self.status)
-        for name in ("reviewed_at", "completed_at"):
+        if isinstance(self.appeal_status, str) and not isinstance(
+            self.appeal_status, AppealStatus
+        ):
+            self.appeal_status = AppealStatus(self.appeal_status)
+        self.appeal_message = validate_optional_text(
+            self.appeal_message,
+            field="申诉说明",
+            max_length=1000,
+        )
+        self.appeal_note = validate_optional_text(
+            self.appeal_note,
+            field="管理员复核备注",
+            max_length=500,
+        )
+        for name in (
+            "reviewed_at",
+            "completed_at",
+            "appealed_at",
+            "appeal_reviewed_at",
+        ):
             value = getattr(self, name)
             if value is not None:
                 setattr(self, name, ensure_utc(value))
@@ -75,4 +109,4 @@ class Claim:
         self.updated_at = utc_now()
 
 
-__all__ = ["Claim", "ClaimStatus"]
+__all__ = ["AppealStatus", "Claim", "ClaimStatus"]

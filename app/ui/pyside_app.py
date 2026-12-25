@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-from PySide6.QtCore import QDate, QPropertyAnimation, QSize, Qt, QThread, QTime, Signal
+from PySide6.QtCore import QDate, QPropertyAnimation, QSize, Qt, QThread, QTime, QTimer, Signal
 from PySide6.QtGui import QAction, QCloseEvent, QIcon, QImageReader, QPalette, QPixmap, QShortcut
 from PySide6.QtWidgets import (
     QApplication,
@@ -15,11 +15,13 @@ from PySide6.QtWidgets import (
     QFrame,
     QGraphicsOpacityEffect,
     QHBoxLayout,
+    QInputDialog,
     QLabel,
     QLineEdit,
     QListWidget,
     QListWidgetItem,
     QMenu,
+    QMessageBox,
     QPlainTextEdit,
     QProgressBar,
     QPushButton,
@@ -35,6 +37,7 @@ from app.ai.image_processor import ImageProcessor
 from app.core.config import AppConfig
 from app.core.exceptions import AppError
 from app.core.logger import get_logger
+from app.models.claim import AppealStatus, ClaimStatus
 from app.models.found_item import FoundItem
 from app.models.matching import MatchCandidate, MatchResult
 from app.models.user import User
@@ -56,14 +59,15 @@ from app.ui.common.widgets import label as _label
 from app.ui.common.widgets import rule as _rule
 from app.ui.location_picker import LocationPicker
 from app.ui.pages.accounts import AccountDialog, role_name
+from app.ui.pages.claim_center import ClaimCenterDialog, QueryHistoryDialog
+from app.ui.pages.notifications import NotificationCenterDialog
 from app.ui.pages.user_admin import UserAdminDialog
 from app.ui.theme import LG, MD, SM, XL, FluentTheme
 from app.ui.validation_matching import (
-    DEFAULT_MANIFEST,
-    DEMO_MANIFEST,
     DEMO_PLACE_ID,
     DEMO_QUERY_TIME,
     ValidationMatchingRuntime,
+    available_seed_manifest,
 )
 
 PaperTheme = FluentTheme  # Backward-compatible import for existing desktop clients.
@@ -94,9 +98,22 @@ def _preview(label: QLabel, path: str, size: QSize) -> bool:
     return True
 
 
+def _found_status_label(status: str) -> str:
+    return {
+        "available": "可匹配",
+        "reserved": "等待交还",
+        "returned": "已归还",
+        "closed": "已关闭",
+    }.get(status, status)
+
+
 def _found_details(found: FoundItem) -> str:
     time = found.found_at.astimezone(LOCAL_TZ).strftime("%Y-%m-%d %H:%M") if found.found_at else "—"
-    return f"{found.raw_description}\n\n拾得时间  {time}\n拾得地点  {found.location or '—'}"
+    state = _found_status_label(found.status.value)
+    return (
+        f"{found.raw_description}\n\n拾得时间  {time}\n"
+        f"拾得地点  {found.location or '—'}\n记录状态  {state}"
+    )
 
 
 class FoundRecordPublishDialog(FluentDialog):
@@ -311,12 +328,17 @@ class MatchingWindow(FluentWindow):
         self.worker: MatchWorker | None = None
         self._closing = False
         self._candidates: tuple[MatchCandidate, ...] = ()
+        self._candidate_claim_buttons: dict[int, QPushButton] = {}
+        self._claimable_lost_item_id: int | None = None
+        self._active_claim_found_ids: set[int] = set()
+        self.claim_button: QPushButton | None = None
+        self._current_result: MatchResult | None = None
         self._found = {found.id: found for found in runtime.found_items}
         self._images = ImageProcessor(
             allowed_formats=runtime.config.ai.allowed_image_formats,
             max_size_mb=runtime.config.ai.max_image_size_mb,
         )
-        self.setWindowTitle("校园寻物通 · 账号权限演示" if demo else "校园寻物通")
+        self.setWindowTitle("校园寻物通")
         self.resize(1240, 780)
         self.setMinimumSize(780, 590)
 
@@ -362,6 +384,12 @@ class MatchingWindow(FluentWindow):
         self.setCentralWidget(workspace)
         self.statusBar().setSizeGripEnabled(False)
         self.statusBar().showMessage("就绪")
+        self.notification_timer = None
+        if getattr(self, "notifications_button", None) is not None:
+            self.notification_timer = QTimer(self)
+            self.notification_timer.setInterval(5000)
+            self.notification_timer.timeout.connect(self._refresh_notification_count)
+            self.notification_timer.start()
         self.found_list.setCurrentRow(0)
         self.description.setFocus()
 
@@ -416,12 +444,33 @@ class MatchingWindow(FluentWindow):
         self.archive_action.toggled.connect(archive_button.setChecked)
         archive_button.clicked.connect(self.archive_action.trigger)
         row.addWidget(archive_button)
+        if self.accounts and self.user:
+            self.history_button = CommandButton("search", "查询历史")
+            self.history_button.clicked.connect(self._open_query_history)
+            row.addWidget(self.history_button)
+            self.claims_button = CommandButton("user", "认领申请")
+            self.claims_button.clicked.connect(self._open_claim_center)
+            row.addWidget(self.claims_button)
+            self.notifications_button = CommandButton("bell", "消息")
+            self.notifications_button.clicked.connect(self._open_notifications)
+            row.addWidget(self.notifications_button)
+            self._refresh_notification_count()
         self.admin_button = None
+        self.backup_button = None
+        self.restore_button = None
         if self.accounts and self.user:
             if PermissionService().can(self.user, Action.MANAGE_USERS):
                 self.admin_button = CommandButton("shield", "账号管理")
                 self.admin_button.clicked.connect(self._manage_users)
                 row.addWidget(self.admin_button)
+            if PermissionService().can(self.user, Action.BACKUP_DATABASE):
+                self.backup_button = CommandButton("archive", "备份数据库")
+                self.backup_button.clicked.connect(self._backup_database)
+                row.addWidget(self.backup_button)
+            if PermissionService().can(self.user, Action.RESTORE_DATABASE):
+                self.restore_button = CommandButton("archive", "恢复备份")
+                self.restore_button.clicked.connect(self._restore_database)
+                row.addWidget(self.restore_button)
             row.addStretch()
             menu = QMenu(self)
             menu.setFont(self.theme.numeric_font())
@@ -446,7 +495,7 @@ class MatchingWindow(FluentWindow):
         else:
             row.addStretch()
         if self.demo:
-            self.demo_badge = _label("演示数据将在关闭后清空", "badge")
+            self.demo_badge = _label("演示模式", "badge")
             row.insertWidget(row.indexOf(self.account_button) if self.accounts and self.user
                              else row.count(), self.demo_badge)
         self.appearance = icon_button("moon", "切换到深色主题")
@@ -471,6 +520,160 @@ class MatchingWindow(FluentWindow):
         dialog = UserAdminDialog(self.accounts, self.user, self)
         dialog.exec()
         dialog.deleteLater()
+
+    def _open_claim_center(self) -> None:
+        self._show_claim_center()
+
+    def _show_claim_center(self, focus_claim_id: int | None = None) -> None:
+        if self.user is None:
+            return
+        dialog = ClaimCenterDialog(
+            self.runtime,
+            self.user,
+            self.theme,
+            self,
+            focus_claim_id=focus_claim_id,
+        )
+        dialog.exec()
+        dialog.deleteLater()
+        self._refresh_notification_count()
+
+    def _backup_database(self) -> None:
+        if self.user is None or self.accounts is None:
+            return
+        suggested = (
+            self.runtime.paths.database_file.parent
+            / "backups"
+            / f"campus_lost_found_{datetime.now().strftime('%Y%m%d_%H%M%S')}.db"
+        )
+        filename, _ = QFileDialog.getSaveFileName(
+            self,
+            "备份本机数据库",
+            str(suggested),
+            "SQLite 数据库 (*.db)",
+        )
+        if not filename:
+            return
+        destination = Path(filename)
+        if destination.suffix.lower() != ".db":
+            destination = destination.with_suffix(".db")
+        try:
+            backup_path = self.accounts.admin.backup_database(self.user, destination)
+        except AppError as exc:
+            QMessageBox.warning(self, "数据库备份失败", exc.message)
+            return
+        QMessageBox.information(
+            self,
+            "数据库已备份",
+            f"备份文件已保存到\n{backup_path}",
+        )
+
+    def _restore_database(self) -> None:
+        if self.user is None or self.accounts is None:
+            return
+        backup_dir = self.runtime.paths.database_file.parent / "backups"
+        filename, _ = QFileDialog.getOpenFileName(
+            self,
+            "选择数据库备份",
+            str(backup_dir),
+            "SQLite 数据库 (*.db)",
+        )
+        if not filename:
+            return
+        confirmation = ActionDialog(
+            self,
+            "恢复数据库备份",
+            "恢复会用备份文件替换当前数据库。系统会先自动备份当前数据，完成后需要重新登录。",
+            action="恢复数据库",
+        )
+        if confirmation.exec() != ActionDialog.DialogCode.Accepted:
+            return
+        try:
+            self.accounts.admin.restore_database(self.user, Path(filename))
+        except AppError as exc:
+            QMessageBox.warning(self, "数据库恢复失败", exc.message)
+            return
+        self._logout("数据库已恢复，请重新登录。")
+
+    def _refresh_notification_count(self) -> None:
+        button = getattr(self, "notifications_button", None)
+        if button is None or self.user is None:
+            return
+        try:
+            unread = self.runtime.notifications.count_unread(self.user)
+        except AppError:
+            unread = 0
+        button.setText("消息" if unread == 0 else f"消息 · {unread}")
+        button.setToolTip("查看站内消息" if unread == 0 else f"有 {unread} 条未读消息")
+
+    def _open_notifications(self) -> None:
+        if self.user is None:
+            return
+        dialog = NotificationCenterDialog(self.runtime, self.user, self.theme, self)
+        result = dialog.exec()
+        claim_id = (
+            dialog.selected_claim_id
+            if result == QDialog.DialogCode.Accepted
+            else None
+        )
+        dialog.deleteLater()
+        self._refresh_notification_count()
+        if claim_id is not None:
+            self._show_claim_center(claim_id)
+
+    def _open_query_history(self) -> None:
+        if self.user is None:
+            return
+        dialog = QueryHistoryDialog(self.runtime, self.user, self)
+        if dialog.exec() == QDialog.DialogCode.Accepted and dialog.selected_result is not None:
+            self._show_result(dialog.selected_result)
+            self.statusBar().showMessage("已从查询历史打开保存的匹配结果。", 5000)
+        dialog.deleteLater()
+
+    def _submit_claim(self, candidate: MatchCandidate | None = None) -> None:
+        if self.user is None or self._current_result is None:
+            return
+        lost_item_id = self._current_result.query.lost_item_id
+        if lost_item_id is None:
+            return
+        if candidate is None:
+            row = self.results.currentRow()
+            if not 0 <= row < len(self._candidates):
+                return
+            candidate = self._candidates[row]
+        message, accepted = QInputDialog.getMultiLineText(
+            self,
+            "提交认领申请",
+            "请补充只有失主知道的细节，帮助拾得者核验。",
+        )
+        if not accepted:
+            return
+        try:
+            claim = self.runtime.claims.submit(
+                self.user,
+                lost_item_id=lost_item_id,
+                found_item_id=candidate.found_item_id,
+                message=message.strip(),
+            )
+        except AppError as exc:
+            QMessageBox.warning(self, "认领申请未提交", str(exc))
+            self.statusBar().showMessage(str(exc), 6000)
+            return
+        claim_button = self._candidate_claim_buttons.get(candidate.found_item_id)
+        if claim_button is not None:
+            claim_button.setText("已提交认领申请")
+            claim_button.setToolTip("这条候选已有等待处理的认领申请")
+            claim_button.setEnabled(False)
+        self.claim_button = claim_button
+        QMessageBox.information(
+            self,
+            "认领申请已提交",
+            f"申请编号 #{claim.id} 已保存。\n拾得者登录后可在「认领申请」中处理。",
+        )
+        self.statusBar().showMessage(
+            f"认领申请 #{claim.id} 已提交，等待拾得者处理。",
+            8000,
+        )
 
     def _archive(self) -> QWidget:
         archive = QFrame()
@@ -501,7 +704,11 @@ class MatchingWindow(FluentWindow):
         self.found_list.setFont(self.theme.numeric_font())
         self.found_list.setTextElideMode(Qt.TextElideMode.ElideRight)
         for item in self.runtime.manifest["items"]:
-            row = QListWidgetItem(f"{item['id']}  ·  {item['source_note']}")
+            found = self._found[int(item["record_id"])]
+            state = _found_status_label(found.status.value)
+            row = QListWidgetItem(
+                f"{item['id']}  ·  {item['source_note']}  ·  {state}"
+            )
             row.setData(Qt.ItemDataRole.UserRole, int(item["record_id"]))
             row.setToolTip(str(item["source_note"]))
             self.found_list.addItem(row)
@@ -517,6 +724,11 @@ class MatchingWindow(FluentWindow):
         self.found_details = _readonly("拾得记录详情")
         self.found_details.setFont(self.theme.numeric_font())
         layout.addWidget(self.found_details, 2)
+        self.close_found_button = QPushButton("关闭这条记录")
+        self.close_found_button.setProperty("role", "danger")
+        self.close_found_button.clicked.connect(self._close_selected_found_item)
+        layout.addWidget(self.close_found_button)
+        self.close_found_button.setEnabled(False)
         return archive
 
     def _query_page(self) -> QWidget:
@@ -527,11 +739,6 @@ class MatchingWindow(FluentWindow):
         layout.setSpacing(MD)
         heading = QHBoxLayout()
         heading.addWidget(_label("失物查询", "heading"), 1)
-        if self.runtime.bundled_samples:
-            sample = QPushButton("填入示例")
-            sample.setProperty("role", "link")
-            sample.clicked.connect(self._load_sample)
-            heading.addWidget(sample)
         layout.addLayout(heading)
         self.description = QPlainTextEdit()
         self.description.setAccessibleName("物品描述")
@@ -672,7 +879,7 @@ class MatchingWindow(FluentWindow):
 
         self.details_panel = QFrame()
         self.details_panel.setObjectName("matchDetails")
-        self.details_panel.setMaximumHeight(188)
+        self.details_panel.setMaximumHeight(232)
         evidence = QVBoxLayout(self.details_panel)
         evidence.setContentsMargins(MD, MD, MD, MD)
         evidence.setSpacing(SM)
@@ -740,8 +947,25 @@ class MatchingWindow(FluentWindow):
     ) -> None:
         if item is not None:
             found = self._found[item.data(Qt.ItemDataRole.UserRole)]
-            _preview(self.found_preview, found.image_paths[0], QSize(156, 128))
+            if found.image_paths:
+                _preview(self.found_preview, found.image_paths[0], QSize(156, 128))
+            else:
+                self.found_preview.clear()
             self.found_details.setPlainText(_found_details(found))
+            self.close_found_button.setEnabled(
+                found.status.value == "available"
+                and self.user is not None
+                and (found.finder_id == self.user.id or self.user.is_admin())
+            )
+            self.close_found_button.setText(
+                "关闭这条记录"
+                if found.status.value == "available"
+                else f"{_found_status_label(found.status.value)}（不可关闭）"
+            )
+        else:
+            self.found_preview.clear()
+            self.found_details.clear()
+            self.close_found_button.setEnabled(False)
 
     def _open_publish_dialog(self) -> None:
         dialog = FoundRecordPublishDialog(self.runtime, self._images, self.theme, self)
@@ -752,7 +976,7 @@ class MatchingWindow(FluentWindow):
     def _append_published_item(self, found: FoundItem) -> None:
         self._found[found.id] = found
         metadata = self.runtime.items_by_id[found.id]
-        row = QListWidgetItem(f"{metadata['id']}  ·  {found.title}")
+        row = QListWidgetItem(f"{metadata['id']}  ·  {found.title}  ·  可匹配")
         row.setData(Qt.ItemDataRole.UserRole, found.id)
         row.setToolTip(found.raw_description)
         self.found_list.addItem(row)
@@ -761,6 +985,34 @@ class MatchingWindow(FluentWindow):
         )
         self.found_list.setCurrentItem(row)
         self.statusBar().showMessage("拾得信息已发布，可以开始查找。", 5000)
+
+    def _close_selected_found_item(self) -> None:
+        selected = self.found_list.currentItem()
+        if selected is None:
+            return
+        item_id = int(selected.data(Qt.ItemDataRole.UserRole))
+        dialog = ActionDialog(
+            self,
+            "关闭拾得记录",
+            "关闭后不再参与匹配，记录和照片会保留在拾得档案中。",
+            action="关闭记录",
+        )
+        if dialog.exec() != ActionDialog.DialogCode.Accepted:
+            return
+        try:
+            closed = self.runtime.close_found_item(item_id)
+        except AppError as exc:
+            self.statusBar().showMessage(str(exc), 6000)
+            return
+        self._found[item_id] = closed
+        metadata = self.runtime.items_by_id[item_id]
+        selected.setText(f"{metadata['id']}  ·  {closed.title}  ·  已关闭")
+        selected.setToolTip(closed.raw_description)
+        self.found_list.setCurrentItem(selected)
+        self.archive_count.setText(
+            f"{self.found_list.count()} 条拾得记录 · 关闭记录仍保存在本机"
+        )
+        self.statusBar().showMessage("记录已关闭并保留在拾得档案中。", 5000)
 
     def _run_matching(self) -> None:
         if self.worker is not None:
@@ -831,12 +1083,38 @@ class MatchingWindow(FluentWindow):
             super().closeEvent(event)
 
     def _show_error(self, message: str) -> None:
+        self._current_result = None
         self.result_summary.setText(f"匹配失败。{message}")
         self._clear_candidate_details()
         self.statusBar().showMessage("匹配失败")
 
     def _show_result(self, result: MatchResult) -> None:
+        self._current_result = result
         self._candidates = result.candidates
+        self._candidate_claim_buttons.clear()
+        self._claimable_lost_item_id = None
+        self._active_claim_found_ids.clear()
+        if (
+            self.user is not None
+            and self.user.id is not None
+            and result.query.lost_item_id is not None
+        ):
+            query_owner = self.runtime.lost_repository.get_by_id(result.query.lost_item_id)
+            if (
+                query_owner is not None
+                and query_owner.id is not None
+                and query_owner.owner_id == self.user.id
+            ):
+                self._claimable_lost_item_id = int(query_owner.id)
+                self._active_claim_found_ids = {
+                    claim.found_item_id
+                    for claim in self.runtime.claims.list_mine(self.user, limit=500)
+                    if claim.lost_item_id == query_owner.id
+                    and (
+                        claim.status in (ClaimStatus.PENDING_REVIEW, ClaimStatus.APPROVED)
+                        or claim.appeal_status == AppealStatus.PENDING
+                    )
+                }
         self.results.clear()
         self._clear_candidate_details()
         for row, candidate in enumerate(self._candidates):
@@ -855,8 +1133,6 @@ class MatchingWindow(FluentWindow):
             else "暂时没有找到符合条件的记录，可以调整描述、时间或地点后再试。"
         )
         for warning in result.warnings:
-            if self.demo and warning.startswith("本地模型不可用"):
-                warning = "权限演示未加载图文模型，按可用的时间、地点等信息排序。"
             summary += "\n" + warning
         self.result_summary.setText(summary)
         self.statusBar().showMessage("查找完成")
@@ -878,6 +1154,7 @@ class MatchingWindow(FluentWindow):
         _preview(self.candidate_photo, found.image_paths[0], self.candidate_photo.size())
         lines = [f"排序分  {candidate.final_score:.4f}", *candidate.explanation]
         self.explanation.setPlainText("\n".join(lines))
+        self.claim_button = self._candidate_claim_buttons.get(found.id)
         self.details_panel.show()
 
     def _clear_candidate_details(self) -> None:
@@ -885,6 +1162,7 @@ class MatchingWindow(FluentWindow):
         self.candidate_photo.clear()
         self.explanation.clear()
         self.details_panel.hide()
+        self.claim_button = None
         self.details_prompt.setVisible(bool(self._candidates))
 
     def _show_technical_info(self) -> None:
@@ -950,7 +1228,48 @@ class MatchingWindow(FluentWindow):
         content.addWidget(CardLabel(f"拾得时间  {found_time}"))
         content.addWidget(CardLabel(f"拾得地点  {found.location or '地点未填写'}"))
         row.addLayout(content, 1)
+        claim_button = self._candidate_claim_button(candidate)
+        if claim_button is not None:
+            row.addWidget(claim_button, 0, Qt.AlignmentFlag.AlignVCenter)
         return card
+
+    def _candidate_claim_button(self, candidate: MatchCandidate) -> QPushButton | None:
+        """为当前用户已保存的失物查询生成候选认领按钮。"""
+        if self._claimable_lost_item_id is None:
+            return None
+        found = self._found[candidate.found_item_id]
+        button = QPushButton("申请认领")
+        button.setObjectName("candidateClaimButton")
+        button.setAccessibleName(f"申请认领{found.title}")
+        button.setProperty("role", "primary")
+        button.setAutoDefault(False)
+        button.setMinimumWidth(104)
+        self._candidate_claim_buttons[candidate.found_item_id] = button
+
+        if found.status.value != "available":
+            button.setText(_found_status_label(found.status.value))
+            button.setToolTip("这条拾得记录当前不可认领")
+            button.setEnabled(False)
+        elif self.user is not None and self.user.id == found.finder_id:
+            button.setText("本人拾得记录")
+            button.setToolTip("不能认领自己发布的拾得记录")
+            button.setEnabled(False)
+        elif found.id in self._active_claim_found_ids:
+            button.setText("已提交认领申请")
+            button.setToolTip("这条候选已有等待处理的认领申请")
+            button.setEnabled(False)
+        else:
+            finder = self.runtime.users.get_by_id(found.finder_id)
+            if finder is None or not finder.is_active:
+                button.setText("无法认领")
+                button.setToolTip("该历史拾得记录没有可登录的拾得者账号")
+                button.setEnabled(False)
+            else:
+                button.clicked.connect(
+                    lambda _checked=False, item=candidate: self._submit_claim(item)
+                )
+                button.setToolTip("填写核验说明后提交认领申请")
+        return button
 
 
 class Desktop:
@@ -968,21 +1287,15 @@ class Desktop:
         self.login.authenticated.connect(self._open)
         if demo:
             self.login.start_task(
-                "正在准备演示账号…", self.accounts.seed_demo, lambda _: self.login.set_mode("login")
+                "正在准备账号…", self.accounts.seed_demo, lambda _: self.login.set_mode("login")
             )
         elif self.accounts.auth.needs_setup():
             self.login.set_mode("setup")
 
     def _load_workspace(self):
-        manifest_path = (
-            DEMO_MANIFEST
-            if self.demo and DEMO_MANIFEST.is_file()
-            else DEFAULT_MANIFEST
-        )
         return ValidationMatchingRuntime(
             config=self.config,
-            manifest_path=manifest_path,
-            bundled_samples=not manifest_path.is_file(),
+            manifest_path=available_seed_manifest(),
             auth=self.accounts.auth, demo=self.demo,
         )
 

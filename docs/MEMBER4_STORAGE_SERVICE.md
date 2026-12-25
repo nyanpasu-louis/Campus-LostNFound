@@ -41,7 +41,7 @@
 
 ## 2. 数据库
 
-Schema 版本 `2`，由 `app/storage/db_initializer.py` 创建，共 10 张表：
+Schema 版本 `3`，由 `app/storage/db_initializer.py` 创建，共 10 张表：
 
 ```text
 schema_meta / users / lost_items / found_items / claims /
@@ -64,7 +64,7 @@ matching_runs / matching_candidates / ai_tasks / operation_logs / feature_cache
 - 图片只保存**相对路径**，统一使用 `/` 分隔，避免 Windows / Linux 差异；
 - 结构化描述与图片数组保存为 JSON 文本；
 - 数据库启用 `foreign_keys=ON`、`journal_mode=WAL`、`busy_timeout`；
-- `found_items.display_id` 用于保留 `OBJ001` / `NEW-XXXX` 等原型展示编号，
+- `found_items.display_id` 用于保留历史展示编号，并为新发布记录接续 `OBJ001` 序列，
   非空时唯一；旧库通过 `ALTER TABLE` 自动迁移，无需删除重建。
 
 ### 2.1 寻物状态
@@ -102,8 +102,8 @@ pending_review ──同意──> approved ──确认交还──> completed
        └──拒绝──> rejected  └──取消──> cancelled
 ```
 
-**`approved` 不是结案**；只有 `completed` 表示物品已实际交还。审核人必须是
-招领记录的拾得者本人或管理员，申请人只能取消自己的申请。
+**`approved` 不是结案**；只有 `completed` 表示物品已实际交还。普通申请由招领记录的
+拾得者处理。申请被拒绝后，失主可以提交管理员复核，管理员只处理这类争议。
 
 ---
 
@@ -278,7 +278,7 @@ python -m ruff check app tests scripts
 | --- | --- |
 | 成员3（UI） | 只调用服务方法，捕获 `AppError` 子类；`actor` 传 `User` 实例；工作台通过 `ValidationMatchingRuntime` 使用统一仓储 |
 | 成员3（Auth） | 注册 / 登录成功后返回 `User`；`UserRepository` 保持最新账号版本校验接口 |
-| 成员2（匹配） | 用 `LostItemRepository.list_candidates`、`FoundItemRepository.list_open_candidates` 取候选；运行时适配器负责把 DB 相对图片路径转绝对路径；`MatchingResultRepository` 仍待成员2/4 共同实现 |
+| 成员2（匹配） | 用 `LostItemRepository.list_candidates`、`FoundItemRepository.list_open_candidates` 取候选；运行时适配器负责把 DB 相对图片路径转绝对路径；`MatchingResultRepository` 保存前五名候选及排序解释 |
 | 成员1（图片） | 上传文件先由 `ImageStorage.save_image` 保存，再把相对路径传给发布接口 |
 | 成员5（导出 / 日志） | `AdminService.export_records` 保留 TODO(成员5)；Python 日志使用 `app.core.logger` |
 
@@ -295,8 +295,7 @@ python -m ruff check app tests scripts
 4. **导出**：由成员5 实现 `export_records`，默认脱敏；
 5. **删除策略**：记录软删除与图片引用计数，当前只提供关闭状态；
 6. **审计查询**：按操作人 / 时间 / 动作过滤日志；
-7. **匹配结果仓储**：`MatchingResultRepository` 仍为 TODO(成员2/成员4)，需与
-   成员2 一起确认 `ScoreBreakdown` 新字段的持久化结构。
+7. **查询留存策略**：当前保存每次查询及前五名候选；后续可按课程展示或真实使用需要调整保留期限。
 
 ---
 
@@ -307,6 +306,7 @@ python -m ruff check app tests scripts
 - [x] 寻物 / 招领发布、关键词检索、本人列表、关闭；
 - [x] 认领提交 → 同意 → 交还完整链路；
 - [x] 认领拒绝、取消、重复提交拦截；
+- [x] 被拒绝的申请可进入管理员复核队列并保留复核人、结论与时间；
 - [x] 同一招领记录多人认领时，通过一条后其余自动拒绝；
 - [x] 并发提交 / 并发审核只有一个赢家；
 - [x] 关闭记录与提交认领并发时不会留下孤儿申请；
@@ -320,3 +320,5 @@ python -m ruff check app tests scripts
 - [x] 原型清单导入统一 `found_items`，保留展示编号；
 - [x] 旧本地验证档案自动迁移，图片复制到统一目录；
 - [x] 工作台发布记录重启后仍可读取并参与匹配。
+- [x] 失主查询与前五名匹配依据重启后仍可查看；
+- [x] 关闭拾得记录保留数据库行和图片，并从后续候选池排除。

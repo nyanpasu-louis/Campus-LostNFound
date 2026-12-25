@@ -14,6 +14,7 @@ from app.storage.repositories.user_repository import UserRepository
 DEMO_PASSWORD = "Campus2026"
 DEMO_ADMIN = "admin"
 DEMO_USER = "student"
+DEMO_FINDER = "finder"
 
 
 @dataclass(frozen=True)
@@ -37,3 +38,4 @@ class Accounts:
             username=DEMO_ADMIN, display_name="值班管理员", password=DEMO_PASSWORD
         )
         self.auth.register(username=DEMO_USER, display_name="林同学", password=DEMO_PASSWORD)
+        self.auth.register(username=DEMO_FINDER, display_name="拾得者小林", password=DEMO_PASSWORD)

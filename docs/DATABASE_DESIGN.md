@@ -2,7 +2,7 @@
 
 数据库：SQLite。表结构定义位于 `app/storage/db_initializer.py`，本文档与代码必须保持同步。
 
-- 当前 schema 版本：`2`（`schema_meta.schema_version`）
+- 当前 schema 版本：`4`（`schema_meta.schema_version`）
 - 时间字段：统一保存为带时区的 UTC ISO 8601 字符串
 - 布尔字段：`INTEGER`（0/1）
 - 图片与结构化字段：JSON 文本（图片只保存相对路径数组）
@@ -15,8 +15,10 @@
 users 1 ──< lost_items        (owner_id)
 users 1 ──< found_items       (finder_id)
 users 1 ──< claims            (claimant_id / reviewed_by)
+users 1 ──< notifications     (recipient_id)
 lost_items 1 ──< claims
 found_items 1 ──< claims
+claims 1 ──< notifications    (related_claim_id)
 lost_items 1 ──< matching_runs ──< matching_candidates >── found_items
 users 1 ──< operation_logs    (actor_id)
 ```
@@ -59,7 +61,7 @@ users 1 ──< operation_logs    (actor_id)
 | 字段 | 类型 | 约束 | 说明 |
 | --- | --- | --- | --- |
 | `id` | INTEGER | PK | 主键 |
-| `display_id` | TEXT | UNIQUE（非空时） | 原型档案展示编号（`OBJ001` / `NEW-XXXX`） |
+| `display_id` | TEXT | UNIQUE（非空时） | 展示编号；新发布记录接续 `OBJ001` 序列 |
 | `finder_id` | INTEGER | FK → users(id), RESTRICT | 拾得者；历史档案归到不可登录的 `archive_owner` |
 | `title` | TEXT | NOT NULL | 标题 |
 | `raw_description` | TEXT | NOT NULL | 原始描述 |
@@ -83,6 +85,11 @@ users 1 ──< operation_logs    (actor_id)
 | `review_note` | TEXT | 可空 | 审核备注 |
 | `reviewed_by` | INTEGER | FK → users, SET NULL | 审核人 |
 | `reviewed_at` / `completed_at` | TEXT | 可空 | 审核/交还时间 |
+| `appeal_status` | TEXT | CHECK | `none` / `pending` / `approved` / `rejected` |
+| `appeal_message` | TEXT | 可空 | 失主申请管理员复核的说明 |
+| `appeal_note` | TEXT | 可空 | 管理员复核结论 |
+| `appeal_reviewed_by` | INTEGER | FK → users, SET NULL | 管理员复核人 |
+| `appealed_at` / `appeal_reviewed_at` | TEXT | 可空 | 申诉/复核时间 |
 | `created_at` / `updated_at` | TEXT | NOT NULL | 时间 |
 
 认领状态机：
@@ -93,18 +100,25 @@ pending_review ──同意──> approved ──实际交还──> completed
       └──拒绝──> rejected    └──取消──> cancelled
 ```
 
+拾得者处理普通申请。被拒绝的失主可以提交一次管理员复核说明，管理员可通过或维持拒绝；
+管理员复核通过后，记录进入 `approved`，拾得者确认线下交还后才进入 `completed`。
+
 **`approved` 不是结案**；只有 `completed` 表示物品已实际交还。
 
 ### 2.5 `matching_runs` / `matching_candidates`
 
 - `matching_runs`：一次匹配任务
-  - `lost_item_id`（FK）、`model_name`、`model_available`、`degraded`、`created_at`
+  - `lost_item_id`（FK）、`model_name`、`model_available`、`degraded`、`warnings_json`、`created_at`
 - `matching_candidates`：该次任务的候选明细
   - `run_id`（FK）、`found_item_id`（FK）、`rank_position`
   - `final_score`、`model_similarity`、`normalized_similarity`
   - `category_score`、`time_score`、`location_score`
   - `explanation_json`
   - `UNIQUE (run_id, found_item_id)`
+
+桌面流程每次查询保存前 5 名候选，包括名次、各分项分数、模态权重、融合贡献和解释；
+查询记录及历史结果存于本机 SQLite，重启后仍可从「查询历史」查看。拾得记录关闭时只更新
+`found_items.status`，保留记录及其图片，并从后续候选池排除。
 
 评分语义见 `API_INTERFACE.md`，禁止把 `final_score` 解释为相同概率。
 
@@ -141,6 +155,21 @@ pending_review ──同意──> approved ──实际交还──> completed
 | `created_at` | 时间 |
 
 缓存文件本体位于 `data/features/<两位分桶>/<key>.feature`。
+
+### 2.9 `notifications`
+
+| 字段 | 类型 | 约束 | 说明 |
+| --- | --- | --- | --- |
+| `id` | INTEGER | PK, AUTOINCREMENT | 通知编号 |
+| `recipient_id` | INTEGER | FK → users(id), CASCADE | 接收通知的用户 |
+| `related_claim_id` | INTEGER | FK → claims(id), SET NULL | 关联认领申请，可空 |
+| `kind` | TEXT | NOT NULL | 通知类型 |
+| `title` / `message` | TEXT | NOT NULL | 标题与正文 |
+| `is_read` | INTEGER | CHECK (0,1) | 已读状态 |
+| `created_at` | TEXT | NOT NULL | UTC ISO 时间 |
+
+通知按接收者隔离，普通用户和管理员均只能查看发给自己的通知。认领状态变化与
+通知在同一个 SQLite 事务中保存，避免通知和业务状态不一致。
 
 ---
 
@@ -231,6 +260,19 @@ data/
 - 原型旧档案（`local_validation_found_records`）在首次启动时迁移到 `found_items`，
   保留 `display_id`，图片复制到统一 `data/images/`，无发布者的记录归到
   `archive_owner` 账号。
+
+### 2 → 3
+
+- `claims` 增加管理员复核状态、说明、处理人和时间字段；
+- `matching_runs` 增加 `warnings_json`，保留运行告警；
+- 迁移使用幂等 `ALTER TABLE` 补齐字段，不重建表或清除记录；
+- 原有数据库继续使用，后续启动会迁移到 schema 3。
+
+### 3 → 4
+
+- 新增 `notifications` 表及收件箱索引，保存用户未读与已读消息；
+- 已有数据库通过幂等建表语句升级，不重建原有业务数据；
+- 备份完整性检查将 `notifications` 纳入必需表。
 
 ## 8. Schema 变更流程
 

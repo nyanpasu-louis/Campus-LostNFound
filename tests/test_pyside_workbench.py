@@ -50,11 +50,7 @@ def test_bundled_query_ranks_candidates_without_model(tmp_path, config_file, mon
         window.archive_action.trigger()
         window.resize(780, 590)
 
-        sample_button = next(
-            button for button in window.findChildren(widgets.QPushButton)
-            if button.text() == "填入示例"
-        )
-        QTest.mouseClick(sample_button, Qt.MouseButton.LeftButton)
+        window._load_sample()
         QTest.mouseClick(window.match_button, Qt.MouseButton.LeftButton)
         for _ in range(250):
             if window.worker is None:

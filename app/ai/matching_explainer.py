@@ -67,18 +67,17 @@ class MatchingExplainer:
         elif breakdown.normalized_similarity is None:
             reasons.append("本地模型不可用，本候选没有模型相似度分。")
 
-        if breakdown.category_score is None:
-            reasons.append("类别信息不完整，类别分未参与。")
-        elif query is not None and query.category and found_item.category:
-            if breakdown.category_score == 1.0:
-                reasons.append(f"类别一致：{query.category}，类别分 1.00。")
+        if breakdown.category_score is not None:
+            if query is not None and query.category and found_item.category:
+                if breakdown.category_score == 1.0:
+                    reasons.append(f"类别一致：{query.category}，类别分 1.00。")
+                else:
+                    reasons.append(
+                        f"类别不同：查询为“{query.category}”，候选为“{found_item.category}”，"
+                        f"类别分 {breakdown.category_score:.2f}。"
+                    )
             else:
-                reasons.append(
-                    f"类别不同：查询为“{query.category}”，候选为“{found_item.category}”，"
-                    f"类别分 {breakdown.category_score:.2f}。"
-                )
-        else:
-            reasons.append(f"类别分 {breakdown.category_score:.2f}。")
+                reasons.append(f"类别分 {breakdown.category_score:.2f}。")
 
         if breakdown.time_score is None:
             reasons.append("丢失时间或拾得时间缺失，时间分未参与。")

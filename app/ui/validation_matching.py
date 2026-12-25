@@ -15,7 +15,6 @@ from dataclasses import replace
 from datetime import datetime
 from pathlib import Path
 from typing import Any
-from uuid import uuid4
 
 from app.ai.candidate_filter import CandidateFilter
 from app.ai.feature_cache import FeatureCache
@@ -34,21 +33,32 @@ from app.core.paths import (
 )
 from app.core.validators import validate_description, validate_optional_text
 from app.models.found_item import FoundItem
-from app.models.matching import MatchQuery, MatchResult
+from app.models.matching import MatchResult
 from app.models.user import User
 from app.services.auth_service import AuthService
+from app.services.claim_service import ClaimService
 from app.services.found_item_service import FoundItemService
+from app.services.lost_item_service import LostItemService
 from app.services.matching_service import MatchingService
+from app.services.notification_service import NotificationService
 from app.services.permission_service import Action, PermissionService
 from app.storage.database import Database
 from app.storage.db_initializer import initialize_database
 from app.storage.file_storage import ImageStorage
 from app.storage.local_validation_store import LocalFoundRecord
+from app.storage.repositories.claim_repository import ClaimRepository
 from app.storage.repositories.found_repository import FoundItemRepository
 from app.storage.repositories.log_repository import LogRepository
+from app.storage.repositories.lost_repository import LostItemRepository
+from app.storage.repositories.matching_repository import MatchingResultRepository
+from app.storage.repositories.notification_repository import NotificationRepository
 from app.storage.repositories.user_repository import UserRepository
 from app.storage.validation_archive import (
+    ARCHIVE_USERNAME,
+    DEMO_FINDER_USERNAME,
+    VALIDATION_USERNAME,
     ensure_archive_user,
+    ensure_demo_finder_user,
     ensure_validation_user,
     migrate_local_validation_store,
     seed_found_items_from_manifest,
@@ -119,6 +129,41 @@ def resolve_workspace_path(value: str | Path) -> Path:
     return (WORKSPACE_ROOT / path).resolve()
 
 
+def is_complete_seed_manifest(path: Path | None) -> bool:
+    """Return whether a manifest contains the complete 40-record starter set."""
+    if path is None or not path.is_file():
+        return False
+    try:
+        payload = json.loads(path.read_text(encoding="utf-8"))
+        items = payload.get("items") if isinstance(payload, dict) else None
+        if not isinstance(items, list) or len(items) != 40:
+            return False
+        identifiers = [str(item.get("id", "")).strip() for item in items if isinstance(item, dict)]
+        if (
+            len(identifiers) != 40
+            or len(set(identifiers)) != 40
+            or any(not value for value in identifiers)
+        ):
+            return False
+        return all(
+            isinstance(item, dict)
+            and bool(str(item.get("source_note", "")).strip())
+            and bool(str(item.get("found_text", "")).strip())
+            and Path(resolve_workspace_path(str(item.get("found_image_path", "")))).is_file()
+            for item in items
+        )
+    except (OSError, TypeError, ValueError):
+        return False
+
+
+def available_seed_manifest() -> Path | None:
+    """Choose the tracked starter set, falling back to the prepared local copy."""
+    for candidate in (DEMO_MANIFEST, DEFAULT_MANIFEST):
+        if is_complete_seed_manifest(candidate):
+            return candidate
+    return None
+
+
 def _resolve_image_paths(
     image_storage: ImageStorage,
     paths: tuple[str, ...],
@@ -159,6 +204,23 @@ class _ResolvedFoundRepository:
         return None if item is None else self._resolve(item)
 
 
+class _ResolvedLostRepository:
+    """Adapter that resolves a stored query's relative image paths for AI use."""
+
+    def __init__(self, repository: LostItemRepository, image_storage: ImageStorage) -> None:
+        self._repository = repository
+        self._image_storage = image_storage
+
+    def get_by_id(self, item_id: int):
+        item = self._repository.get_by_id(item_id)
+        if item is None:
+            return None
+        return replace(
+            item,
+            image_paths=_resolve_image_paths(self._image_storage, item.image_paths),
+        )
+
+
 class _UnifiedArchiveStore:
     """Compatibility view over the unified repository for the prototype UI."""
 
@@ -187,18 +249,6 @@ class _UnifiedArchiveStore:
         return records
 
 
-class _UnusedLostRepository:
-    def get_by_id(self, item_id: int):
-        del item_id
-        return None
-
-
-class _UnusedResultRepository:
-    def save_result(self, result: MatchResult) -> int:
-        del result
-        return 1
-
-
 class ValidationMatchingRuntime:
     """Connect prepared collection items to the real matching service."""
 
@@ -206,31 +256,30 @@ class ValidationMatchingRuntime:
         self,
         *,
         config: AppConfig | None = None,
-        manifest_path: Path = DEFAULT_MANIFEST,
+        manifest_path: Path | None = DEFAULT_MANIFEST,
         fusion_model_path: Path = DEFAULT_FUSION_MODEL,
         bundled_samples: bool = False,
         auth: AuthService | None = None,
         demo: bool = False,
     ) -> None:
         self.auth = auth
+        self.demo = demo
         self.bundled_samples = bundled_samples
-        self.manifest_path = None if bundled_samples else manifest_path.expanduser().resolve()
+        self.manifest_path = (
+            None
+            if bundled_samples or manifest_path is None
+            else manifest_path.expanduser().resolve()
+        )
         if bundled_samples:
             self.manifest = _bundled_manifest()
-        elif self.manifest_path is not None and self.manifest_path.is_file():
+        elif is_complete_seed_manifest(self.manifest_path):
             self.manifest = json.loads(self.manifest_path.read_text(encoding="utf-8"))
         else:
-            raise FileNotFoundError(
-                f"缺少本地验证数据：{self.manifest_path}\n"
-                "先运行 scripts/prepare_collected_dataset.py。"
-            )
-        if not self.manifest.get("items"):
-            raise ValueError(f"验证数据为空：{self.manifest_path}")
+            self.manifest = {"items": []}
 
         self.config = config or load_config()
         if (
-            not demo
-            and not iter_model_weight_files(self.config.resolved_model_dir(PROJECT_ROOT))
+            not iter_model_weight_files(self.config.resolved_model_dir(PROJECT_ROOT))
             and DEFAULT_LOCAL_WEIGHTS.is_file()
         ):
             self.config = replace(
@@ -245,7 +294,19 @@ class ValidationMatchingRuntime:
         initialize_database(self.database)
         self.users = UserRepository(self.database)
         self.found_repository = FoundItemRepository(self.database)
+        self.lost_repository = LostItemRepository(self.database)
+        self.claim_repository = ClaimRepository(self.database)
+        self.matching_repository = MatchingResultRepository(
+            self.database,
+            model_name=self.config.ai.model_name,
+            candidate_limit=5,
+        )
         self.logs = LogRepository(self.database)
+        self.notification_repository = NotificationRepository(self.database)
+        self.notifications = NotificationService(
+            self.notification_repository,
+            permissions=PermissionService(),
+        )
         self.image_storage = ImageStorage(
             self.paths.images_dir,
             allowed_formats=self.config.ai.allowed_image_formats,
@@ -253,6 +314,7 @@ class ValidationMatchingRuntime:
         )
         self.image_storage.ensure_layout()
         self.archive_user = ensure_archive_user(self.users)
+        self.demo_finder_user = ensure_demo_finder_user(self.users) if demo else None
         self._validation_actor = ensure_validation_user(self.users)
         self.store = _UnifiedArchiveStore(self.found_repository, self.image_storage)
 
@@ -301,9 +363,9 @@ class ValidationMatchingRuntime:
         )
         self.service = MatchingService(
             permissions=PermissionService(),
-            lost_items=_UnusedLostRepository(),
+            lost_items=_ResolvedLostRepository(self.lost_repository, self.image_storage),
             found_items=self._resolved_repository,
-            results=_UnusedResultRepository(),
+            results=self.matching_repository,
             candidate_filter=CandidateFilter(matching_config),
             image_extractor=self.image_extractor,
             text_extractor=self.text_extractor,
@@ -321,13 +383,27 @@ class ValidationMatchingRuntime:
             permissions=PermissionService(),
             logs=self.logs,
         )
+        self.lost_items = LostItemService(
+            self.lost_repository,
+            self.image_storage,
+            permissions=PermissionService(),
+            logs=self.logs,
+        )
+        self.claims = ClaimService(
+            self.claim_repository,
+            self.lost_repository,
+            self.found_repository,
+            users=self.users,
+            permissions=PermissionService(),
+            database=self.database,
+            logs=self.logs,
+            notifications=self.notification_repository,
+        )
 
     def _seed_or_migrate_archive(self) -> None:
-        """Fill the unified found_items table on first launch only."""
-        if self.found_repository.count() > 0:
-            return
+        """Import missing starter rows without replacing persistent user records."""
         legacy_dir = self.paths.data_dir / "local_validation"
-        migrated = migrate_local_validation_store(
+        migrate_local_validation_store(
             legacy_dir / "prototype_found_items.db",
             legacy_dir / "images",
             found_repository=self.found_repository,
@@ -335,8 +411,7 @@ class ValidationMatchingRuntime:
             users=self.users,
             archive_user_id=int(self.archive_user.id),
         )
-        if migrated > 0:
-            return
+        seed_owner_id = self._sample_finder_id()
         seed_items = [
             {
                 **item,
@@ -344,12 +419,43 @@ class ValidationMatchingRuntime:
             }
             for item in self.manifest["items"]
         ]
+        # Three tiny bundled records only support isolated UI exercises. When an
+        # existing archive was migrated, keep its contents instead of appending
+        # these examples. The tracked 40-item manifest remains safely upserted.
+        if self.bundled_samples and self.found_repository.count() > 0:
+            return
         seed_found_items_from_manifest(
             seed_items,
             found_repository=self.found_repository,
             image_storage=self.image_storage,
-            archive_user_id=int(self.archive_user.id),
+            finder_user_id=seed_owner_id,
         )
+        if not self.demo and seed_owner_id != self.archive_user.id:
+            self.found_repository.reassign_finder(
+                [str(item["id"]) for item in seed_items if item.get("id")],
+                expected_finder_id=int(self.archive_user.id),
+                new_finder_id=seed_owner_id,
+            )
+
+    def _sample_finder_id(self) -> int:
+        """Give tracked sample records a real handler in normal account mode."""
+        if self.demo_finder_user is not None and self.demo_finder_user.id is not None:
+            return int(self.demo_finder_user.id)
+
+        users = self.users.list_all(
+            limit=500,
+            exclude_usernames=(
+                ARCHIVE_USERNAME,
+                VALIDATION_USERNAME,
+                DEMO_FINDER_USERNAME,
+            ),
+        )
+        active_users = [user for user in users if user.is_active and user.id is not None]
+        regular_users = [user for user in active_users if not user.is_admin()]
+        owner = (regular_users or active_users)
+        if owner:
+            return int(owner[0].id)
+        return int(self.archive_user.id)
 
     def _resolve_found_item(self, item: FoundItem) -> FoundItem:
         return replace(
@@ -364,6 +470,7 @@ class ValidationMatchingRuntime:
             "id": display_id,
             "record_id": item.id,
             "finder_id": item.finder_id,
+            "status": item.status.value,
             "source_note": item.title,
             "found_text": item.raw_description,
             "found_at": item.found_at.isoformat() if item.found_at else "",
@@ -404,7 +511,7 @@ class ValidationMatchingRuntime:
         if actor.id is None:
             raise ValidationError("当前用户尚未保存到数据库")
         relative_image = self.image_storage.save_image(image_path, owner_id=int(actor.id))
-        display_id = f"NEW-{uuid4().hex[:10].upper()}"
+        display_id = self._next_display_id()
         try:
             saved = self._found_service.publish(
                 actor,
@@ -421,6 +528,20 @@ class ValidationMatchingRuntime:
         resolved = self._resolve_found_item(saved)
         self._register_found_item(resolved)
         return resolved
+
+    def _next_display_id(self) -> str:
+        """Continue the human-readable OBJ sequence used by imported records."""
+        largest = 0
+        for item in self.found_repository.list_all(limit=1000):
+            value = item.display_id or ""
+            if value.startswith("OBJ") and value[3:].isdigit():
+                largest = max(largest, int(value[3:]))
+        sequence = largest + 1
+        display_id = f"OBJ{sequence:03d}"
+        while self.found_repository.get_by_display_id(display_id) is not None:
+            sequence += 1
+            display_id = f"OBJ{sequence:03d}"
+        return display_id
 
     @property
     def trained_ranker_loaded(self) -> bool:
@@ -440,19 +561,46 @@ class ValidationMatchingRuntime:
     ) -> MatchResult:
         raw_text = validate_description(raw_text, field="物品描述", allow_empty=True)
         location = validate_optional_text(location, field="遗失地点")
-        image_paths = (image_path,) if image_path else ()
-        if not raw_text and not image_paths:
+        if not raw_text and not image_path:
             raise ValidationError("请填写失主描述，或上传失主图片。")
         if not location:
             raise ValidationError("请选择失主遗失地点。")
-        query = MatchQuery(
-            raw_text=raw_text,
-            image_paths=image_paths,
-            location=location,
-            lost_at=lost_at,
-            limit=len(self.found_items),
+        actor = self.actor
+        if actor.id is None:
+            raise ValidationError("当前用户尚未保存到数据库")
+        relative_image = (
+            self.image_storage.save_image(image_path, owner_id=int(actor.id))
+            if image_path
+            else None
         )
-        return self.service.find_candidates(self.actor, query)
+        image_paths = (relative_image.as_posix(),) if relative_image else ()
+        title = raw_text.strip()[:100] or "图片失物查询"
+        try:
+            lost_item = self.lost_items.publish(
+                actor,
+                title=title,
+                raw_description=raw_text,
+                location=location,
+                lost_at=lost_at,
+                image_paths=image_paths,
+            )
+        except Exception:
+            if relative_image is not None:
+                self.image_storage.delete_image(relative_image)
+            raise
+        return self.service.run_for_lost_item(actor, int(lost_item.id))
+
+    def close_found_item(self, item_id: int) -> FoundItem:
+        """Close a record without deleting its database row or image."""
+        self._found_service.close(self.actor, item_id)
+        stored = self.found_repository.get_by_id(item_id)
+        if stored is None:
+            raise ValidationError("关闭后的拾得记录不存在")
+        resolved = self._resolve_found_item(stored)
+        self.found_items = [resolved if item.id == item_id else item for item in self.found_items]
+        self.items_by_id[item_id] = self._manifest_item(resolved)
+        self.manifest["items"] = [self._manifest_item(item) for item in self.found_items]
+        return resolved
 
 
 __all__ = [
@@ -460,5 +608,7 @@ __all__ = [
     "DEFAULT_FUSION_MODEL",
     "DEFAULT_MANIFEST",
     "ValidationMatchingRuntime",
+    "available_seed_manifest",
+    "is_complete_seed_manifest",
     "resolve_workspace_path",
 ]

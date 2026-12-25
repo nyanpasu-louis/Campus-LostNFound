@@ -13,7 +13,7 @@ from app.ai.ranking import CandidateRanker
 from app.ai.similarity import SimilarityCalculator
 from app.core.config import load_config
 from app.models.found_item import FoundItem, FoundItemStatus
-from app.models.matching import MatchQuery, ScoreBreakdown
+from app.models.matching import MatchCandidate, MatchQuery, ScoreBreakdown
 from app.models.user import User
 from app.services.matching_service import MatchingService
 from app.services.permission_service import PermissionService
@@ -208,6 +208,23 @@ def test_ranker_renormalizes_when_optional_fields_are_missing() -> None:
 
     assert ranker.final_score(breakdown) == pytest.approx(0.8)
     assert ranker.weights_for(breakdown) == (("normalized_similarity", 0.55),)
+
+
+def test_explainer_skips_category_when_no_category_score_exists() -> None:
+    found = FoundItem(finder_id=2, title="保温杯", raw_description="银色保温杯")
+    candidate = MatchCandidate(
+        found_item_id=1,
+        final_score=0.7,
+        breakdown=ScoreBreakdown(time_score=0.7, location_score=0.6),
+    )
+
+    explanation = MatchingExplainer().explain(
+        candidate=candidate,
+        found_item=found,
+        query=MatchQuery(raw_text="银色保温杯"),
+    )
+
+    assert not any("类别" in reason for reason in explanation)
 
 
 def test_similarity_rejects_zero_vectors_and_scores_campus_hierarchy() -> None:

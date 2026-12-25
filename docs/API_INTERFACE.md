@@ -62,7 +62,7 @@ startup_check_error
 | `lost_at` / `found_at` | 可选 UTC 时间 |
 | `image_paths` | 相对路径元组 |
 | `status` | 各自状态枚举 |
-| `display_id` | 仅 `FoundItem`：原型档案展示编号（`OBJ001` / `NEW-XXXX`），可空 |
+| `display_id` | 仅 `FoundItem`：唯一展示编号；新发布记录沿用 `OBJ001` 顺序，历史编号保留 |
 
 ### 2.3 `Claim`
 
@@ -74,6 +74,8 @@ startup_check_error
 | `message` / `review_note` | 申请人说明 / 审核备注 |
 | `reviewed_by` / `reviewed_at` | 审核信息 |
 | `completed_at` | 实际交还时间 |
+| `appeal_status` / `appeal_message` | 申诉状态与失主提交的复核说明 |
+| `appeal_note` / `appeal_reviewed_by` / `appeal_reviewed_at` | 管理员复核结论、处理人和时间 |
 
 ### 2.4 `StructuredDescription`
 
@@ -172,14 +174,14 @@ list_public(*, keyword=None, status=None, limit=50) -> list[...]
 close(actor, item_id) -> LostItem|FoundItem
 ```
 
-`display_id` 仅 `FoundItem` 使用，用于兼容原型档案的 `OBJ001` / `NEW-XXXX`
-展示编号；普通发布可省略。
+`display_id` 仅 `FoundItem` 使用。桌面端新发布记录会接续现有的 `OBJ001` 编号序列，
+旧档案中的展示编号保持原样。
 
 ### 3.4 `MatchingService`
 
 ```python
 find_candidates(actor, query: MatchQuery, *, include_explanation=True) -> MatchResult
-run_for_lost_item(actor, lost_item_id: int) -> MatchResult
+run_for_lost_item(actor, lost_item_id: int) -> MatchResult  # 保存后带 run_id
 save_result(actor, result: MatchResult) -> int
 ```
 
@@ -199,6 +201,10 @@ complete_handover(actor, claim_id) -> Claim
 cancel(actor, claim_id) -> Claim
 list_mine(actor, *, limit=50) -> list[Claim]
 list_received(actor, *, limit=50) -> list[Claim]
+list_all(actor, *, limit=100) -> list[Claim]  # 仅管理员
+request_admin_review(actor, claim_id, *, message: str) -> Claim
+list_pending_appeals(actor, *, limit=100) -> list[Claim]
+resolve_appeal(actor, claim_id, *, approved: bool, note=None) -> Claim
 ```
 
 状态前置条件：
@@ -215,6 +221,8 @@ list_received(actor, *, limit=50) -> list[Claim]
 
 - `ClaimService` 构造时注入 `database: Database`，所有状态变更在
   `Database.transaction()`（`BEGIN IMMEDIATE`）内完成；
+- 普通用户仅查看自己提交或收到的申请，管理员可查看全体申请；管理员查看不会开放对他人申请的日常审核操作；
+- 正常认领由拾得者处理；被拒绝的失主可申请管理员复核，管理员处理申诉，不需要逐笔审批正常申请；
 - 同一招领记录允许多个不同失主同时提交待审核申请，但最多只能有一条
   `approved`；
 - 通过某条申请时，同一招领记录下其他 `pending_review` 申请自动转为 `rejected`；
@@ -242,6 +250,7 @@ UserRepository.add(user, *, first_admin=False)/get_by_id/get_by_username/
                update(user, *, admin=None)/has_admin/
                list_all(*, limit=100, offset=0, keyword=None, exclude_usernames=())
 LostItemRepository.add/get_by_id/list_by_owner(owner_id, *, status=None, limit=50)/
+                  list_all(*, limit=100)/
                   list_candidates(*, category=None, since=None, limit=200)/
                   search(*, keyword=None, status=None, limit=50)/
                   update_status/update_status_if(item_id, status, *, expected)
@@ -259,7 +268,8 @@ LogRepository.append/list_recent
 ```
 
 约定：
-- 所有方法只做数据映射；
+- `MatchingResultRepository` 保存每次匹配运行与最多前五名候选，包含评分分项和解释；
+- 查询结果可在重启后由 `list_for_lost_item` 读取；
 - 唯一约束冲突转换为 `ConflictError`；
 - 查询不存在返回 `None` 或空列表，不抛异常；
 - 仓储不判断权限，也不决定状态流转。
