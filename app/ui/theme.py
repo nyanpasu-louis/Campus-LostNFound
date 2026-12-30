@@ -30,7 +30,7 @@ DARK = {
 }
 
 SM, MD, LG, XL, XXL = 8, 12, 16, 24, 32
-SERIF_FILE = PROJECT_ROOT / "data" / "AnthropicSerif-Display-Regular-Static.otf"
+SERIF_FILE = PROJECT_ROOT / "app" / "fonts" / "Newsreader-VariableFont_opsz,wght.ttf"
 CHINESE_FILE = PROJECT_ROOT / "data" / "NotoSans.ttf"
 CHEVRON = PROJECT_ROOT / "app" / "ui" / "icons" / "chevron-down.svg"
 
@@ -70,6 +70,7 @@ class FluentTheme:
         font = QFont()
         font.setFamilies(self.families)
         font.setPixelSize(size)
+        font.setWeight(QFont.Weight.Medium)
         font.setFeature(QFont.Tag.fromString("tnum"), 1)
         return font
 
