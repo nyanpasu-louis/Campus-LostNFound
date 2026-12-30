@@ -30,7 +30,7 @@ DARK = {
 }
 
 SM, MD, LG, XL, XXL = 8, 12, 16, 24, 32
-SERIF_FILE = PROJECT_ROOT / "app" / "fonts" / "SourceSerif4-VariableFont_opsz,wght.ttf"
+SERIF_FILE = PROJECT_ROOT / "app" / "fonts" / "EBGaramond-VariableFont_wght.ttf"
 CHINESE_FILE = PROJECT_ROOT / "data" / "NotoSans.ttf"
 CHEVRON = PROJECT_ROOT / "app" / "ui" / "icons" / "chevron-down.svg"
 
